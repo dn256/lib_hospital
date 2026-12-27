@@ -54,7 +54,7 @@ defineEmits<{
       </div>
 
       <button type="button" class="open-button">
-        {{ tr('Xem hồ sơ song ngữ') }}
+        {{ tr('Xem hồ sơ') }}
         <v-icon size="17">mdi-arrow-right</v-icon>
       </button>
     </div>
@@ -64,14 +64,13 @@ defineEmits<{
 <style scoped>
 .atlas-card {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: #fff;
-  border: 1px solid #d7e0e5;
-  border-radius: 6px;
-  box-shadow: 0 4px 14px rgba(19, 52, 72, 0.07);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   cursor: pointer;
-  animation: cardReveal 0.42s ease both;
-  animation-delay: calc(var(--card-index, 0) * 24ms);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
@@ -85,7 +84,8 @@ defineEmits<{
 
 .image-frame {
   position: relative;
-  height: 220px;
+  flex: none;
+  height: 200px;
   overflow: hidden;
   background: #e8eef1;
   border-bottom: 1px solid #d7e0e5;
@@ -141,7 +141,10 @@ defineEmits<{
 }
 
 .card-body {
-  padding: 17px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 17px 8px;
 }
 
 .card-meta {
@@ -152,8 +155,7 @@ defineEmits<{
   gap: 8px;
   color: #596a75;
   font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 h3 {
@@ -164,18 +166,18 @@ h3 {
 }
 
 .english-name {
-  min-height: 38px;
-  margin: 5px 0 10px;
-  color: #516c7c;
-  font-size: 0.82rem;
+  min-height: 0;
+  margin: 4px 0 10px;
+  color: #3b5a69;
+  font-style: italic;
+  font-size: 0.9rem;
   line-height: 1.45;
 }
 
 .memory-point {
-  min-height: 64px;
   margin: 0;
   color: #334d5d;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   line-height: 1.55;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -185,7 +187,7 @@ h3 {
 
 .marker-row {
   min-height: 30px;
-  margin-top: 13px;
+  margin: 13px 0 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -204,7 +206,7 @@ h3 {
 .open-button {
   width: 100%;
   min-height: 38px;
-  margin-top: 15px;
+  margin-top: auto;
   padding: 0;
   display: flex;
   align-items: center;
@@ -213,7 +215,7 @@ h3 {
   background: transparent;
   border: 0;
   border-top: 1px solid #e0e7ea;
-  font: 700 0.78rem var(--font-body);
+  font: 600 0.9rem var(--font-body);
   cursor: pointer;
 }
 
@@ -226,13 +228,8 @@ h3 {
   transform: translateX(4px);
 }
 
-@keyframes cardReveal {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .atlas-card { animation: none; transition: none; }
+  .atlas-card { transition: none; }
   .atlas-image :deep(.v-img__img), .open-button :deep(.v-icon) { transition: none; }
 }
 

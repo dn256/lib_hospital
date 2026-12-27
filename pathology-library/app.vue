@@ -12,11 +12,11 @@ onMounted(() => {
 const route = useRoute()
 const pageTitles: Record<string, string> = {
   '/': 'Trang chủ',
-  '/library': 'Thư viện mô bệnh học',
-  '/atlas': 'Atlas GPB',
-  '/hmmd': 'Thư viện HMMD',
-  '/icdo': 'Tra cứu ICD-O',
-  '/search': 'Tra cứu liên thông',
+  '/library': 'Thư viện ca bệnh',
+  '/atlas': 'Atlas giải phẫu bệnh',
+  '/hmmd': 'Hóa mô miễn dịch',
+  '/icdo': 'Tra mã ICD-O-4',
+  '/search': 'Tìm trong mọi kho',
   '/workspace': 'Đa nhiệm',
   '/cases/new': 'Tạo ca bệnh mới',
   '/admin': 'Tổng quan quản trị',
@@ -26,7 +26,7 @@ const pageTitles: Record<string, string> = {
   '/admin/users': 'Người dùng',
   '/reviewer/queue': 'Hàng đợi duyệt bài',
 }
-const atlasTitles: Record<string, string> = { who: 'Danh mục WHO', images: 'Kho ảnh', morphology: 'Tìm theo hình thái' }
+const atlasTitles: Record<string, string> = { who: 'Phân loại WHO', images: 'Kho ảnh', morphology: 'Tìm theo hình thái' }
 // Sign-in and administration have no English version.
 const vietnameseOnly = computed(() => /^\/(login|admin|reviewer|cases\/new)/.test(route.path))
 // The login and case pages set their own title.
@@ -55,16 +55,19 @@ useHead({
 :root {
   --font-heading: 'Crimson Pro', Georgia, 'Times New Roman', serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-html {
-  scroll-behavior: smooth;
+  --page-width: 1480px;
+  --page-gutter: 28px;
+  --page-bg: #eef3f5;
+  --ink: #15384b;
+  --ink-muted: #4d626d;
+  --line: #d3dfe4;
+  --teal: #0b6b69;
+  --gold: #c9a227;
 }
 
 body {
   font-family: var(--font-body);
   background-color: transparent;
-  /* Made transparent for 3D background */
   color: #1a1a1a;
   line-height: 1.6;
 }
@@ -85,6 +88,22 @@ h6 {
   font-family: var(--font-heading);
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.v-application {
+  font-family: var(--font-body);
+}
+
+/* Buttons and tabs read as words, not as capitals. */
+.v-btn {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --page-gutter: 16px;
+  }
 }
 
 /* Vuetify's own sizes and tints are too small or too pale to read here. */

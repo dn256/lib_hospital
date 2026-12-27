@@ -62,6 +62,10 @@ export default defineNuxtPlugin((nuxtApp) => {
                 variant: 'outlined',
                 density: 'comfortable',
             },
+            VAutocomplete: {
+                variant: 'outlined',
+                density: 'comfortable',
+            },
         }
     })
 

@@ -43,7 +43,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'vi' },
-      title: 'Thư viện mô bệnh học',
+      title: 'PathologyLib',
       meta: [
         { name: 'description', content: 'Thư viện tra cứu mô tả vi thể các bệnh lý - Pathology Library' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
