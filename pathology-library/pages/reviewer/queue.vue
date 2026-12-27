@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useCases } from '~/composables/useCases'
+import { usePermissions } from '~/composables/usePermissions'
+
+definePageMeta({ middleware: 'auth' })
 
 const { search, approvePublish, archive } = useCases()
+const { isEditor } = usePermissions()
 
 const rows = ref<any[]>([])
 const loading = ref(false)
@@ -78,7 +82,7 @@ const onArchive = async (versionId: string) => {
                     <td class="actions">
                         <button @click="onApprove(r.version_id)" class="btn btn-approve">Duyệt & Xuất bản</button>
                         <button @click="onArchive(r.version_id)" class="btn btn-reject">Từ chối</button>
-                        <NuxtLink :to="`/editor/${r.version_id}`" class="btn btn-edit">Sửa</NuxtLink>
+                        <NuxtLink v-if="isEditor" :to="`/cases/${r.version_id}?edit=true`" class="btn btn-edit">Sửa</NuxtLink>
                     </td>
                 </tr>
                 <tr v-if="rows.length === 0">

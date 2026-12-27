@@ -265,7 +265,7 @@ const submitReview = async () => {
 
                     <!-- Actions for draft status -->
                     <template v-else-if="c.status === 'draft'">
-                        <NuxtLink :to="`/editor/${c.version_id}`">
+                        <NuxtLink v-if="isEditor" :to="`/cases/${c.version_id}?edit=true`">
                             <v-btn variant="tonal" color="primary" size="small">
                                 <v-icon start size="18">mdi-pencil</v-icon>
                                 Sửa
