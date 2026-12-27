@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useCases } from '~/composables/useCases'
 import { usePermissions } from '~/composables/usePermissions'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({ layout: 'admin', middleware: 'auth' })
 
 const { search, approvePublish, archive } = useCases()
 const { canReviewCase } = usePermissions()
@@ -65,7 +65,7 @@ const onArchive = async (versionId: string) => {
         <table v-else class="table">
             <thead>
                 <tr>
-                    <th>Case ID</th>
+                    <th>Mã ca</th>
                     <th>Nội dung tóm tắt</th>
                     <th>Ngày cập nhật</th>
                     <th>Thao tác</th>
@@ -78,7 +78,7 @@ const onArchive = async (versionId: string) => {
                         <div class="version-tag">v{{ r.version_no }}</div>
                     </td>
                     <td>{{ r.microscopic_description?.substring(0, 100) }}...</td>
-                    <td>{{ new Date(r.updated_at).toLocaleDateString() }}</td>
+                    <td>{{ new Date(r.updated_at).toLocaleDateString('vi-VN') }}</td>
                     <td class="actions">
                         <template v-if="canReviewCase">
                             <button @click="onApprove(r.version_id)" class="btn btn-approve">Duyệt & Xuất bản</button>

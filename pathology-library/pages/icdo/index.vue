@@ -487,7 +487,7 @@ onMounted(async () => {
               </button>
             </div>
             <label class="search-box topo-search">
-              <v-icon size="20">mdi-map-marker-search-outline</v-icon>
+              <v-icon size="20">mdi-map-search-outline</v-icon>
               <input v-model="topographyQuery" type="search" placeholder="Vú, phổi, dạ dày, breast, C50...">
               <button v-if="topographyQuery" title="Xóa nội dung tìm kiếm" @click="topographyQuery = ''"><v-icon size="18">mdi-close</v-icon></button>
             </label>
