@@ -172,8 +172,6 @@ const isActiveRoute = (path: string) => {
 .logo-role {
     font-size: .75rem;
     color: #e3c050;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 
 .sidebar-nav {

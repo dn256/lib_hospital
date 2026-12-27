@@ -212,8 +212,8 @@ const formatDate = (dateStr: string) => {
                                         {{ roleLabel(user.role) }}
                                     </v-chip>
                                 </td>
-                                <td>{{ formatDate(user.created_at) }}</td>
-                                <td>{{ formatDate(user.updated_at) }}</td>
+                                <td class="text-no-wrap">{{ formatDate(user.created_at) }}</td>
+                                <td class="text-no-wrap">{{ formatDate(user.updated_at) }}</td>
                                 <td class="text-right">
                                     <v-btn variant="tonal" size="small" color="primary" @click="openEditDialog(user)">
                                         <v-icon start size="16">mdi-shield-edit</v-icon>

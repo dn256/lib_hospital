@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -8,30 +8,34 @@ const { canAccessAdmin, canCreateCase } = usePermissions()
 const mobileMenuOpen = ref(false)
 const embedded = computed(() => route.query.embed === '1')
 const isWorkspace = computed(() => route.path === '/workspace')
-const isLibrary = computed(() => route.path === '/library')
-const showSharedBackground = computed(() => !embedded.value && !isLibrary.value && !isWorkspace.value)
+const isLibrary = computed(() => route.path === '/library' || route.path.startsWith('/cases/'))
 
-const { english, label, tr, changeLanguage } = useLibraryLanguage()
+const { english, tr, changeLanguage } = useLibraryLanguage()
 
+// Four sources. The WHO index and the image galleries are tabs of the Atlas.
 const navItems = [
-  { title: 'Trang chủ', icon: 'mdi-home-outline', to: '/' },
-  { title: 'Thư viện mô bệnh học', icon: 'mdi-bookshelf', to: '/library' },
-  { title: 'Atlas GPB', icon: 'mdi-microscope', to: '/atlas' },
-  { title: 'Thư viện HMMD', icon: 'mdi-test-tube', to: '/hmmd' },
-  { title: 'Tra cứu ICD-O', icon: 'mdi-code-tags', to: '/icdo' },
-  { title: 'Danh mục WHO', icon: 'mdi-book-open-page-variant', to: '/atlas?view=who' },
-  { title: 'Kho ảnh', icon: 'mdi-image-multiple', to: '/atlas?view=images' },
-  { title: 'Đa nhiệm', icon: 'mdi-view-split-vertical', to: '/workspace' },
+  { title: 'Ca bệnh', icon: 'mdi-bookshelf', to: '/library' },
+  { title: 'Atlas', icon: 'mdi-microscope', to: '/atlas' },
+  { title: 'Hóa mô miễn dịch', icon: 'mdi-test-tube', to: '/hmmd' },
+  { title: 'Mã ICD-O', icon: 'mdi-code-tags', to: '/icdo' },
+]
+const atlasItems = [
+  { title: 'Tìm theo hình thái', to: '/atlas?view=morphology' },
+  { title: 'Phân loại WHO', to: '/atlas?view=who' },
+  { title: 'Kho ảnh', to: '/atlas?view=images' },
 ]
 
-const displayName = computed(() => profile.value?.display_name || user.value?.email?.split('@')[0] || 'Người học')
-const isActive = (to: string) => {
-  const [path, query] = to.split('?')
-  if (path === '/library' && route.path.startsWith('/cases/')) return true
-  if (route.path !== path) return false
-  if (!query) return path === '/atlas' ? !route.query.view || route.query.view === 'atlas' : true
-  return new URLSearchParams(query).get('view') === route.query.view
+const searchTerm = ref('')
+const submitSearch = async () => {
+  const q = searchTerm.value.trim()
+  await router.push({ path: '/search', query: q ? { q } : {} })
+  searchTerm.value = ''
 }
+watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
+
+const displayName = computed(() => profile.value?.display_name || user.value?.email?.split('@')[0] || 'Người học')
+const isActive = (to: string) => to === '/library' ? isLibrary.value : route.path === to
+const isAtlasView = (to: string) => route.path === '/atlas' && to.endsWith(`view=${route.query.view}`)
 
 const handleLogout = async () => {
   await signOut()
@@ -41,14 +45,12 @@ const handleLogout = async () => {
 
 <template>
   <div class="library-shell" :class="{ embedded, 'workspace-shell': isWorkspace }">
-    <AnimatedBackground v-if="showSharedBackground" />
-    <div v-if="showSharedBackground" class="shell-background-overlay" />
     <header v-if="!embedded" class="library-header">
       <NuxtLink to="/" class="brand" :aria-label="tr('Về trang chủ PathologyLib')">
         <span class="brand-mark"><v-icon size="23">mdi-microscope</v-icon></span>
         <span class="brand-copy">
           <strong>PathologyLib</strong>
-          <small>{{ tr('Thư viện mô bệnh học') }}</small>
+          <small>{{ tr('Học tập giải phẫu bệnh') }}</small>
         </span>
       </NuxtLink>
 
@@ -61,21 +63,36 @@ const handleLogout = async () => {
           :class="{ active: isActive(item.to) }"
           :aria-current="isActive(item.to) ? 'page' : undefined"
         >
-          <v-icon size="17">{{ item.icon }}</v-icon>
-          <span>{{ tr(item.title) }}</span>
+          {{ tr(item.title) }}
         </NuxtLink>
       </nav>
 
       <div class="header-actions">
+        <form v-if="route.path !== '/' && route.path !== '/search'" class="header-search" role="search" @submit.prevent="submitSearch">
+          <v-icon size="18">mdi-magnify</v-icon>
+          <input v-model="searchTerm" type="search" maxlength="160" :placeholder="tr('Tìm trong mọi kho')" :aria-label="tr('Tìm trong mọi kho')">
+        </form>
         <v-btn
           to="/search"
+          class="search-button"
           icon="mdi-magnify"
           variant="text"
           color="white"
           size="small"
-          :aria-label="label('Tra cứu liên thông', 'Search across libraries')"
-          :title="label('Tra cứu liên thông', 'Search across libraries')"
+          :aria-label="tr('Tìm trong mọi kho')"
+          :title="tr('Tìm trong mọi kho')"
         />
+        <v-btn
+          to="/workspace"
+          class="split-button"
+          variant="text"
+          color="white"
+          size="small"
+          prepend-icon="mdi-view-split-vertical"
+          :title="tr('Mở hai kho cạnh nhau để đối chiếu')"
+        >
+          {{ tr('Đa nhiệm') }}
+        </v-btn>
         <v-btn
           v-if="canCreateCase && isLibrary"
           to="/cases/new"
@@ -149,16 +166,26 @@ const handleLogout = async () => {
           <v-icon size="18">mdi-plus-circle</v-icon>
           {{ tr('Tạo ca bệnh mới') }}
         </NuxtLink>
-        <NuxtLink
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="mobile-link"
-          :aria-current="isActive(item.to) ? 'page' : undefined"
-          @click="mobileMenuOpen = false"
-        >
-          <v-icon size="18">{{ item.icon }}</v-icon>
-          {{ tr(item.title) }}
+        <template v-for="item in navItems" :key="item.to">
+          <NuxtLink :to="item.to" class="mobile-link" :aria-current="isActive(item.to) ? 'page' : undefined">
+            <v-icon size="18">{{ item.icon }}</v-icon>
+            {{ tr(item.title) }}
+          </NuxtLink>
+          <template v-if="item.to === '/atlas'">
+            <NuxtLink
+              v-for="view in atlasItems"
+              :key="view.to"
+              :to="view.to"
+              class="mobile-link mobile-sublink"
+              :aria-current="isAtlasView(view.to) ? 'page' : undefined"
+            >
+              {{ tr(view.title) }}
+            </NuxtLink>
+          </template>
+        </template>
+        <NuxtLink to="/workspace" class="mobile-link mobile-separate" :aria-current="isWorkspace ? 'page' : undefined">
+          <v-icon size="18">mdi-view-split-vertical</v-icon>
+          {{ tr('Đa nhiệm') }}
         </NuxtLink>
       </nav>
     </header>
@@ -180,16 +207,8 @@ const handleLogout = async () => {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #1a365d 100%);
-  color: #172338;
-}
-
-.shell-background-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(115deg, rgba(8, 24, 42, .84), rgba(21, 52, 78, .68) 54%, rgba(10, 31, 49, .86));
+  background: var(--page-bg);
+  color: var(--ink);
 }
 
 .library-header {
@@ -250,20 +269,17 @@ const handleLogout = async () => {
 .desktop-nav {
   display: flex;
   align-items: stretch;
-  justify-content: center;
-  height: 68px;
+  justify-content: flex-start;
+  height: 65px;
 }
 
 .header-link {
   position: relative;
-  min-width: 112px;
-  padding: 0 15px;
+  padding: 0 16px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
   color: #c6d4dc;
-  font-size: 0.86rem;
+  font-size: 0.95rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -294,6 +310,47 @@ const handleLogout = async () => {
   align-items: center;
   gap: 4px;
   min-width: 0;
+}
+
+.header-search {
+  width: clamp(180px, 19vw, 300px);
+  height: 38px;
+  margin-right: 6px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c6d4dc;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+}
+
+.header-search:focus-within {
+  border-color: #f0cb58;
+}
+
+.header-search input {
+  min-width: 0;
+  flex: 1;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: 400 0.9rem var(--font-body);
+}
+
+.header-search input::placeholder {
+  color: #c6d4dc;
+  opacity: 1;
+}
+
+.header-actions :deep(.v-btn--size-small) {
+  font-size: 0.9rem;
+}
+
+.search-button {
+  display: none;
 }
 
 .create-case-button {
@@ -348,38 +405,13 @@ const handleLogout = async () => {
   font-size: 0.78rem;
 }
 
-/* The full navigation needs about 1800px, so most laptops get a compact version. */
-@media (min-width: 1321px) and (max-width: 1840px) {
-  .library-header {
-    padding: 0 20px;
-    gap: 14px;
-  }
-
-  .header-link {
-    min-width: 0;
-    padding: 0 9px;
-    font-size: 0.8rem;
-  }
-
-  .header-link::after {
-    right: 9px;
-    left: 9px;
-  }
-
-  .header-link .v-icon,
-  .account-name,
-  .create-case-label {
+@media (max-width: 1320px) {
+  .account-name {
     display: none;
-  }
-
-  .create-case-button {
-    min-width: 36px;
-    width: 36px;
-    padding: 0;
   }
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1160px) {
   .library-header {
     grid-template-columns: auto 1fr;
   }
@@ -388,8 +420,14 @@ const handleLogout = async () => {
     display: none;
   }
 
-  .mobile-menu-button {
+  .mobile-menu-button,
+  .search-button {
     display: inline-flex;
+  }
+
+  .header-search,
+  .split-button {
+    display: none;
   }
 
   .create-case-button {
@@ -425,6 +463,22 @@ const handleLogout = async () => {
     border-radius: 4px;
     font-size: 0.9rem;
     font-weight: 600;
+  }
+
+  .mobile-link[aria-current] {
+    background: #e3eef0;
+  }
+
+  .mobile-sublink {
+    padding: 8px 12px 8px 40px;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .mobile-separate {
+    margin-top: 5px;
+    border-top: 1px solid #d7e0e5;
+    border-radius: 0 0 4px 4px;
   }
 
   .mobile-link:hover {
