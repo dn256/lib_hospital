@@ -24,6 +24,12 @@ const selectedOrgan = ref<number | null>(null)
 // Data
 const cases = ref<any[]>([])
 const loading = ref(true)
+const loadingMore = ref(false)
+const loadMoreError = ref(false)
+const hasMore = ref(false)
+const pageSize = 100
+let nextOffset = 0
+let loadRequest = 0
 
 const statusOptions = [
     { title: 'Tất cả', value: null },
@@ -33,20 +39,49 @@ const statusOptions = [
     { title: 'Đã lưu trữ', value: 'archived' },
 ]
 
+const fetchPage = async (offset: number) => await search({
+    keyword: searchKeyword.value,
+    organIds: selectedOrgan.value ? [selectedOrgan.value] : undefined,
+    status: selectedStatus.value ? [selectedStatus.value as any] : ['published', 'draft', 'in_review', 'archived'],
+    limit: pageSize,
+    offset
+}) || []
+
 const loadCases = async () => {
+    const request = ++loadRequest
     loading.value = true
+    loadingMore.value = false
+    loadMoreError.value = false
     try {
-        const statusFilter = selectedStatus.value ? [selectedStatus.value as any] : ['published', 'draft', 'in_review', 'archived']
-        cases.value = await search({
-            keyword: searchKeyword.value,
-            organIds: selectedOrgan.value ? [selectedOrgan.value] : undefined,
-            status: statusFilter,
-            limit: 100
-        }) || []
+        const results = await fetchPage(0)
+        if (request !== loadRequest) return
+        cases.value = results
+        nextOffset = results.length
+        hasMore.value = results.length === pageSize
     } catch (e) {
         console.error('Error loading cases:', e)
     } finally {
-        loading.value = false
+        if (request === loadRequest) loading.value = false
+    }
+}
+
+const loadMore = async () => {
+    if (loadingMore.value || !hasMore.value) return
+    const request = loadRequest
+    loadingMore.value = true
+    loadMoreError.value = false
+    try {
+        const results = await fetchPage(nextOffset)
+        if (request !== loadRequest) return
+        const known = new Set(cases.value.map(c => c.version_id))
+        cases.value.push(...results.filter((c: any) => !known.has(c.version_id)))
+        nextOffset += results.length
+        hasMore.value = results.length === pageSize
+    } catch (e) {
+        console.error('Error loading more cases:', e)
+        if (request === loadRequest) loadMoreError.value = true
+    } finally {
+        if (request === loadRequest) loadingMore.value = false
     }
 }
 
@@ -81,6 +116,9 @@ const getStatusText = (status: string) => {
 let debounceTimer: any = null
 const handleFilterChange = () => {
     clearTimeout(debounceTimer)
+    // Drop pages still loading for the previous filters.
+    loadRequest++
+    loadingMore.value = false
     debounceTimer = setTimeout(() => {
         loadCases()
     }, 400)
@@ -204,6 +242,19 @@ const handleDelete = async (c: any) => {
                         </tr>
                     </tbody>
                 </v-table>
+
+                <div v-if="!loading && filteredCases.length" class="text-center pa-4">
+                    <p class="text-grey-darken-1">
+                        Đang hiện {{ filteredCases.length }} case{{ hasMore ? ', còn nữa' : '' }}
+                    </p>
+                    <p v-if="loadMoreError" class="text-error mt-2" role="alert">
+                        Không tải thêm được. Vui lòng thử lại.
+                    </p>
+                    <v-btn v-if="hasMore" variant="tonal" color="primary" class="mt-3" :loading="loadingMore"
+                        @click="loadMore">
+                        Xem thêm
+                    </v-btn>
+                </div>
             </v-card-text>
         </v-card>
     </div>
