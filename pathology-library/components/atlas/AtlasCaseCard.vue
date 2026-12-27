@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { tr } = useLibraryLanguage()
+
 defineProps<{
   item: any
   chapter: any
@@ -29,30 +31,30 @@ defineEmits<{
       </v-img>
       <div v-else class="image-placeholder">
         <v-icon size="34">mdi-image-search-outline</v-icon>
-        <span>Chưa có ảnh đã xác minh</span>
+        <span>{{ tr('Chưa có ảnh đã xác minh') }}</span>
       </div>
       <span class="organ-badge" :style="{ borderColor: chapter?.color || '#1a365d' }">
-        {{ chapter?.name || item.chapter }}
+        {{ tr(chapter?.name || item.chapter) }}
       </span>
-      <span v-if="item.custom" class="custom-badge">Tự thêm</span>
+      <span v-if="item.custom" class="custom-badge">{{ tr('Tự thêm') }}</span>
     </div>
 
     <div class="card-body">
       <div class="card-meta">
-        <span>{{ item.imageKind || 'Vi thể' }}</span>
+        <span>{{ item.imageKind || tr('Vi thể') }}</span>
         <span v-if="item.icdo?.code && item.icdo.code !== 'Không áp dụng'">ICD-O {{ item.icdo.code }}</span>
       </div>
       <h3>{{ item.diagnosis }}</h3>
-      <p class="english-name">{{ item.english || 'Chưa có tên tiếng Anh' }}</p>
-      <p class="memory-point">{{ item.memory || item.micro?.[0] || 'Mở hồ sơ để đọc đặc điểm vi thể.' }}</p>
+      <p class="english-name">{{ item.english || tr('Chưa có tên tiếng Anh') }}</p>
+      <p class="memory-point">{{ item.memory || item.micro?.[0] || tr('Mở hồ sơ để đọc đặc điểm vi thể.') }}</p>
 
-      <div class="marker-row" aria-label="Dấu ấn hóa mô miễn dịch">
+      <div class="marker-row" :aria-label="tr('Dấu ấn hóa mô miễn dịch')">
         <span v-for="marker in (item.markers || []).slice(0, 3)" :key="marker">{{ marker }}</span>
         <span v-if="(item.markers || []).length > 3">+{{ item.markers.length - 3 }}</span>
       </div>
 
       <button type="button" class="open-button">
-        Xem hồ sơ song ngữ
+        {{ tr('Xem hồ sơ song ngữ') }}
         <v-icon size="17">mdi-arrow-right</v-icon>
       </button>
     </div>
@@ -110,7 +112,7 @@ defineEmits<{
 }
 
 .image-placeholder {
-  color: #637783;
+  color: #576773;
   font-size: 0.8rem;
   background: repeating-linear-gradient(135deg, #edf3f5, #edf3f5 9px, #e5edef 9px, #e5edef 18px);
 }
@@ -124,7 +126,7 @@ defineEmits<{
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid;
   border-radius: 4px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -148,8 +150,8 @@ defineEmits<{
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  color: #667a86;
-  font-size: 0.68rem;
+  color: #596a75;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -164,7 +166,7 @@ h3 {
 .english-name {
   min-height: 38px;
   margin: 5px 0 10px;
-  color: #547080;
+  color: #516c7c;
   font-size: 0.82rem;
   line-height: 1.45;
 }
@@ -195,7 +197,7 @@ h3 {
   background: #edf6f7;
   border: 1px solid #c9e0e3;
   border-radius: 3px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 

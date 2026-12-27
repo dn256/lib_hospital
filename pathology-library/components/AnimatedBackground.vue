@@ -133,9 +133,11 @@ onUnmounted(() => {
 /* =====================
    DNA STRANDS
    ===================== */
+/* Behind text: faint enough to read across. */
 .dna-container {
     position: absolute;
     inset: 0;
+    opacity: 0.14;
 }
 
 .dna-strand {

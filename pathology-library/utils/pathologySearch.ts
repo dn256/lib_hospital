@@ -110,6 +110,13 @@ export const searchSpellings = (keyword: string) => {
   ])]
 }
 
+/** An ICD-O-4 code such as 81400/3, together with its shorter ICD-O-3 form 8140/3. */
+export const morphologyCodeForms = (code: unknown) => {
+  const value = String(code || '').trim()
+  const short = value.replace(/^(\d{4})[\dA-Z]\/(\d)$/, '$1/$2')
+  return short === value ? [value] : [value, short]
+}
+
 const acronymFor = (value: unknown) => wordsFor(value)
   .filter((word) => !ACRONYM_STOP_WORDS.has(word))
   .map((word) => word.charAt(0))

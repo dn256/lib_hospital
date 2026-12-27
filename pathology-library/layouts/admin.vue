@@ -147,6 +147,7 @@ const isActiveRoute = (path: string) => {
 }
 
 .logo-icon {
+    flex-shrink: 0;
     width: 40px;
     height: 40px;
     background: linear-gradient(135deg, #c9a227, #d4af37);
@@ -169,8 +170,8 @@ const isActiveRoute = (path: string) => {
 }
 
 .logo-role {
-    font-size: 0.7rem;
-    color: #c9a227;
+    font-size: .75rem;
+    color: #e3c050;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -199,7 +200,7 @@ const isActiveRoute = (path: string) => {
 
 .nav-item.active {
     background: rgba(201, 162, 39, 0.15);
-    color: #c9a227;
+    color: #e3c050;
     border-left-color: #c9a227;
 }
 
@@ -281,6 +282,14 @@ const isActiveRoute = (path: string) => {
 @media (max-width: 1024px) {
     .admin-sidebar {
         width: 70px;
+    }
+
+    .sidebar-header {
+        padding: 1.5rem 0.5rem;
+    }
+
+    .logo-link {
+        justify-content: center;
     }
 
     .sidebar-header .logo-text,
