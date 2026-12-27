@@ -43,7 +43,7 @@ const roleColors: Record<string, string> = {
     admin: 'error',
     editor: 'primary',
     reviewer: 'info',
-    viewer: 'grey'
+    viewer: 'blue-grey-darken-2'
 }
 
 const loadUsers = async () => {
@@ -175,7 +175,7 @@ const formatDate = (dateStr: string) => {
 
                     <div v-else-if="filteredUsers.length === 0" class="text-center py-12">
                         <v-icon size="64" color="grey-lighten-2">mdi-account-search</v-icon>
-                        <p class="mt-4 text-grey">Không tìm thấy người dùng</p>
+                        <p class="mt-4 text-grey-darken-2">Không tìm thấy người dùng</p>
                     </div>
 
                     <v-table v-else hover>
@@ -208,7 +208,7 @@ const formatDate = (dateStr: string) => {
                                     </div>
                                 </td>
                                 <td>
-                                    <v-chip :color="roleColors[user.role] || 'grey'" size="small" variant="tonal">
+                                    <v-chip :color="roleColors[user.role] || 'blue-grey-darken-2'" size="small" variant="tonal">
                                         {{ roleLabel(user.role) }}
                                     </v-chip>
                                 </td>
@@ -242,7 +242,7 @@ const formatDate = (dateStr: string) => {
                         </v-avatar>
                         <div>
                             <div class="font-weight-bold">{{ editingUser.display_name }}</div>
-                            <div class="text-grey text-caption">
+                            <div class="text-grey-darken-2 text-caption">
                                 Hiện tại: {{ roleLabel(editingUser.role) }}
                             </div>
                         </div>
@@ -312,7 +312,7 @@ const formatDate = (dateStr: string) => {
 
 .user-id {
     font-size: 0.75rem;
-    color: #888;
+    color: #5f6368;
     font-family: monospace;
 }
 

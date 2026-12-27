@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { libraryModule, type LibraryModuleId } from '~/utils/libraryModules'
-import { normalizePathologySearch, pathologySearchScore } from '~/utils/pathologySearch'
-import { translateIcdoTerm } from '~/utils/icdoVietnamese'
+import { morphologyCodeForms, normalizePathologySearch, pathologySearchScore } from '~/utils/pathologySearch'
+import { icdoSearchText, translateIcdoTerm } from '~/utils/icdoVietnamese'
 
 definePageMeta({ layout: 'library', middleware: 'auth' })
 
@@ -56,7 +56,7 @@ const atlasResults = async (query: string) => {
     id: item.id,
     title: english.value ? item.english || item.diagnosis : item.diagnosis,
     subtitle: english.value ? item.diagnosis : item.english,
-    fields: [item.diagnosis, item.english, item.markers, item.icdo?.code],
+    fields: [item.diagnosis, item.english, item.markers, morphologyCodeForms(item.icdo?.code)],
     to: { path: '/atlas', query: { entry: item.id } },
   })), query)
 }
@@ -109,9 +109,9 @@ const codeResults = async (query: string) => {
     const translated = translateIcdoTerm(item.preferred).text
     return {
       id: `${kind}-${item.code}`,
-      title: `${item.code} · ${english.value ? item.preferred : translated}`,
-      subtitle: translated !== item.preferred ? (english.value ? translated : item.preferred) : undefined,
-      fields: [item.code, item.legacyCode, item.preferred, translated, item.terms.map(term => term.term)],
+      title: `${item.code} · ${english.value ? item.preferred : translated || item.preferred}`,
+      subtitle: translated ? (english.value ? translated : item.preferred) : undefined,
+      fields: [item.code, item.legacyCode, item.preferred, icdoSearchText(item.preferred), item.terms.map(term => term.term)],
       exactCode: item.code,
       to: { path: '/icdo', query: { code: item.code, kind } },
     }

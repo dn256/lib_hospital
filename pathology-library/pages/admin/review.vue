@@ -9,6 +9,7 @@ definePageMeta({
 })
 
 const { search, approvePublish, publishNow, returnToDraft, submitForReview } = useCases()
+const { organs, diagnoses, loadAll } = useCatalogs()
 const { isEditor, isAdmin, canReviewCase } = usePermissions()
 
 // Tabs for different review states
@@ -43,8 +44,11 @@ const tabConfigs = [
     },
 ]
 
+const organName = (id: number) => organs.value.find(organ => organ.id === id)?.name || 'Chưa rõ cơ quan'
+const diagnosisName = (id: number) => diagnoses.value.find(diagnosis => diagnosis.id === id)?.name || 'Chưa rõ chẩn đoán'
+
 onMounted(async () => {
-    await loadCases()
+    await Promise.all([loadCases(), loadAll().catch(console.error)])
 })
 
 // Watch tab changes
@@ -73,7 +77,7 @@ const getStatusInfo = (status: string) => {
         case 'draft': return { label: caseStatusLabel(status), color: 'warning' }
         case 'in_review': return { label: caseStatusLabel(status), color: 'info' }
         case 'published': return { label: caseStatusLabel(status), color: 'success' }
-        default: return { label: caseStatusLabel(status), color: 'grey' }
+        default: return { label: caseStatusLabel(status), color: 'blue-grey-darken-2' }
     }
 }
 
@@ -170,7 +174,7 @@ const submitReview = async () => {
                 <v-tab v-for="tab in tabConfigs" :key="tab.value" :value="tab.value">
                     <v-icon start size="18">{{ tab.icon }}</v-icon>
                     {{ tab.label }}
-                    <v-chip size="x-small" :color="tab.value === activeTab ? tab.color : 'grey'" variant="tonal"
+                    <v-chip size="x-small" :color="tab.value === activeTab ? tab.color : 'blue-grey-darken-2'" variant="tonal"
                         class="ml-2">
                         {{ tab.value === activeTab ? cases.length : '...' }}
                     </v-chip>
@@ -187,7 +191,7 @@ const submitReview = async () => {
         <!-- Content -->
         <div v-if="loading" class="text-center py-12">
             <v-progress-circular indeterminate color="primary" size="48" />
-            <p class="mt-4 text-grey">Đang tải dữ liệu...</p>
+            <p class="mt-4 text-grey-darken-2">Đang tải dữ liệu...</p>
         </div>
 
         <div v-else-if="cases.length === 0" class="empty-state">
@@ -209,6 +213,9 @@ const submitReview = async () => {
                             {{ new Date(c.updated_at).toLocaleDateString('vi-VN') }}
                         </span>
                     </div>
+
+                    <h3 class="case-diagnosis">{{ diagnosisName(c.diagnosis_id) }}</h3>
+                    <p class="case-organ">{{ organName(c.organ_id) }}</p>
 
                     <!-- Case ID -->
                     <div class="case-id-row">
@@ -345,7 +352,7 @@ const submitReview = async () => {
 .empty-state h3 {
     font-family: 'Crimson Pro', serif;
     font-size: 1.5rem;
-    color: #27ae60;
+    color: #1b7a43;
     margin: 1rem 0 0.5rem;
 }
 
@@ -379,7 +386,18 @@ const submitReview = async () => {
 
 .case-date {
     font-size: 0.8rem;
-    color: #888;
+    color: #5f6368;
+}
+
+.case-diagnosis {
+    margin: 0;
+    font-size: 1.1rem;
+    line-height: 1.35;
+}
+
+.case-organ {
+    margin: 0.25rem 0 0.75rem;
+    color: #475569;
 }
 
 .case-id-row {

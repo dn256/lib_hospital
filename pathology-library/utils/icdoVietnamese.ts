@@ -1,6 +1,4 @@
-import { normalizePathologySearch } from './pathologySearch'
-
-export type TranslationStatus = 'curated' | 'assisted' | 'source-only'
+export type TranslationStatus = 'curated' | 'source-only'
 
 export type IcdoTranslation = {
   text: string
@@ -135,93 +133,95 @@ const EXACT: Record<string, string> = {
   'unknown primary site': 'Không rõ vị trí nguyên phát',
 }
 
-const REPLACEMENTS: Array<[RegExp, string]> = [
-  [/uncertain whether benign or malignant/gi, 'chưa xác định lành tính hay ác tính'],
-  [/uncertain malignant potential/gi, 'tiềm năng ác tính chưa xác định'],
-  [/non-invasive/gi, 'không xâm nhập'],
-  [/poorly differentiated/gi, 'biệt hóa kém'],
-  [/well differentiated/gi, 'biệt hóa rõ'],
-  [/high[- ]grade/gi, 'độ cao'],
-  [/low[- ]grade/gi, 'độ thấp'],
-  [/squamous cell carcinoma/gi, 'ung thư biểu mô tế bào vảy'],
-  [/basal cell carcinoma/gi, 'ung thư biểu mô tế bào đáy'],
-  [/hepatocellular carcinoma/gi, 'ung thư biểu mô tế bào gan'],
-  [/renal cell carcinoma/gi, 'ung thư biểu mô tế bào thận'],
-  [/urothelial carcinoma/gi, 'ung thư biểu mô niệu mạc'],
-  [/neuroendocrine carcinoma/gi, 'ung thư biểu mô thần kinh nội tiết'],
-  [/neuroendocrine tumour/gi, 'u thần kinh nội tiết'],
-  [/neuroendocrine tumor/gi, 'u thần kinh nội tiết'],
-  [/adenocarcinoma/gi, 'ung thư biểu mô tuyến'],
-  [/carcinoma/gi, 'ung thư biểu mô'],
-  [/gastrointestinal stromal tumour/gi, 'u mô đệm đường tiêu hóa'],
-  [/gastrointestinal stromal tumor/gi, 'u mô đệm đường tiêu hóa'],
-  [/diffuse large b-cell lymphoma/gi, 'u lympho tế bào B lớn lan tỏa'],
-  [/hodgkin lymphoma/gi, 'u lympho Hodgkin'],
-  [/lymphoma/gi, 'u lympho'],
-  [/leiomyosarcoma/gi, 'sarcoma cơ trơn'],
-  [/rhabdomyosarcoma/gi, 'sarcoma cơ vân'],
-  [/liposarcoma/gi, 'sarcoma mỡ'],
-  [/osteosarcoma/gi, 'sarcoma xương'],
-  [/chondrosarcoma/gi, 'sarcoma sụn'],
-  [/angiosarcoma/gi, 'sarcoma mạch'],
-  [/melanoma/gi, 'u hắc tố ác tính'],
-  [/papillary/gi, 'dạng nhú'],
-  [/follicular/gi, 'dạng nang'],
-  [/mucinous/gi, 'dạng nhầy'],
-  [/serous/gi, 'thanh dịch'],
-  [/endometrioid/gi, 'dạng nội mạc tử cung'],
-  [/clear cell/gi, 'tế bào sáng'],
-  [/spindle cell/gi, 'tế bào hình thoi'],
-  [/giant cell/gi, 'tế bào khổng lồ'],
-  [/small cell/gi, 'tế bào nhỏ'],
-  [/large cell/gi, 'tế bào lớn'],
-  [/in situ/gi, 'tại chỗ'],
-  [/invasive/gi, 'xâm nhập'],
-  [/metastatic/gi, 'di căn'],
-  [/malignant/gi, 'ác tính'],
-  [/benign/gi, 'lành tính'],
-  [/tumours/gi, 'các u'],
-  [/tumors/gi, 'các u'],
-  [/tumour/gi, 'u'],
-  [/tumor/gi, 'u'],
-  [/neoplasm/gi, 'tân sinh'],
-  [/adenoma/gi, 'u tuyến'],
-  [/sarcoma/gi, 'sarcoma'],
-  [/upper lobe/gi, 'thùy trên'],
-  [/middle lobe/gi, 'thùy giữa'],
-  [/lower lobe/gi, 'thùy dưới'],
-  [/lymph node/gi, 'hạch lympho'],
-  [/bone marrow/gi, 'tủy xương'],
-  [/soft tissue/gi, 'mô mềm'],
-  [/bile duct/gi, 'đường mật'],
-  [/salivary gland/gi, 'tuyến nước bọt'],
-  [/urinary bladder/gi, 'bàng quang'],
-  [/renal pelvis/gi, 'bể thận'],
-  [/thyroid gland/gi, 'tuyến giáp'],
-  [/adrenal gland/gi, 'tuyến thượng thận'],
-  [/prostate gland/gi, 'tuyến tiền liệt'],
-  [/uterine cervix/gi, 'cổ tử cung'],
-  [/corpus uteri/gi, 'thân tử cung'],
-  [/small intestine/gi, 'ruột non'],
-  [/large intestine/gi, 'ruột già'],
-  [/oesophagus/gi, 'thực quản'],
-  [/esophagus/gi, 'thực quản'],
-  [/stomach/gi, 'dạ dày'],
-  [/colon/gi, 'đại tràng'],
-  [/rectum/gi, 'trực tràng'],
-  [/appendix/gi, 'ruột thừa'],
-  [/liver/gi, 'gan'],
-  [/pancreas/gi, 'tụy'],
-  [/gallbladder/gi, 'túi mật'],
-  [/lung/gi, 'phổi'],
-  [/breast/gi, 'vú'],
-  [/kidney/gi, 'thận'],
-  [/ovary/gi, 'buồng trứng'],
-  [/vagina/gi, 'âm đạo'],
-  [/vulva/gi, 'âm hộ'],
-  [/skin/gi, 'da'],
-  [/brain/gi, 'não'],
-  [/bone/gi, 'xương'],
+// Word-by-word Vietnamese, only good enough to find an entry. Never show it: the
+// result is not a medical term.
+const SEARCH_WORDS: Array<[RegExp, string]> = [
+  [/uncertain whether benign or malignant\b/gi, 'chưa xác định lành tính hay ác tính'],
+  [/uncertain malignant potential\b/gi, 'tiềm năng ác tính chưa xác định'],
+  [/non-invasive\b/gi, 'không xâm nhập'],
+  [/poorly differentiated\b/gi, 'biệt hóa kém'],
+  [/well differentiated\b/gi, 'biệt hóa rõ'],
+  [/high[- ]grade\b/gi, 'độ cao'],
+  [/low[- ]grade\b/gi, 'độ thấp'],
+  [/squamous cell carcinoma\b/gi, 'ung thư biểu mô tế bào vảy'],
+  [/basal cell carcinoma\b/gi, 'ung thư biểu mô tế bào đáy'],
+  [/hepatocellular carcinoma\b/gi, 'ung thư biểu mô tế bào gan'],
+  [/renal cell carcinoma\b/gi, 'ung thư biểu mô tế bào thận'],
+  [/urothelial carcinoma\b/gi, 'ung thư biểu mô niệu mạc'],
+  [/neuroendocrine carcinoma\b/gi, 'ung thư biểu mô thần kinh nội tiết'],
+  [/neuroendocrine tumour\b/gi, 'u thần kinh nội tiết'],
+  [/neuroendocrine tumor\b/gi, 'u thần kinh nội tiết'],
+  [/adenocarcinoma\b/gi, 'ung thư biểu mô tuyến'],
+  [/carcinoma\b/gi, 'ung thư biểu mô'],
+  [/gastrointestinal stromal tumour\b/gi, 'u mô đệm đường tiêu hóa'],
+  [/gastrointestinal stromal tumor\b/gi, 'u mô đệm đường tiêu hóa'],
+  [/diffuse large b-cell lymphoma\b/gi, 'u lympho tế bào B lớn lan tỏa'],
+  [/hodgkin lymphoma\b/gi, 'u lympho Hodgkin'],
+  [/lymphoma\b/gi, 'u lympho'],
+  [/leiomyosarcoma\b/gi, 'sarcoma cơ trơn'],
+  [/rhabdomyosarcoma\b/gi, 'sarcoma cơ vân'],
+  [/liposarcoma\b/gi, 'sarcoma mỡ'],
+  [/osteosarcoma\b/gi, 'sarcoma xương'],
+  [/chondrosarcoma\b/gi, 'sarcoma sụn'],
+  [/angiosarcoma\b/gi, 'sarcoma mạch'],
+  [/melanoma\b/gi, 'u hắc tố ác tính'],
+  [/papillary\b/gi, 'dạng nhú'],
+  [/follicular\b/gi, 'dạng nang'],
+  [/mucinous\b/gi, 'dạng nhầy'],
+  [/serous\b/gi, 'thanh dịch'],
+  [/endometrioid\b/gi, 'dạng nội mạc tử cung'],
+  [/clear cell\b/gi, 'tế bào sáng'],
+  [/spindle cell\b/gi, 'tế bào hình thoi'],
+  [/giant cell\b/gi, 'tế bào khổng lồ'],
+  [/small cell\b/gi, 'tế bào nhỏ'],
+  [/large cell\b/gi, 'tế bào lớn'],
+  [/in situ\b/gi, 'tại chỗ'],
+  [/invasive\b/gi, 'xâm nhập'],
+  [/metastatic\b/gi, 'di căn'],
+  [/malignant\b/gi, 'ác tính'],
+  [/benign\b/gi, 'lành tính'],
+  [/tumours\b/gi, 'các u'],
+  [/tumors\b/gi, 'các u'],
+  [/tumour\b/gi, 'u'],
+  [/tumor\b/gi, 'u'],
+  [/neoplasm\b/gi, 'tân sinh'],
+  [/adenoma\b/gi, 'u tuyến'],
+  [/sarcoma\b/gi, 'sarcoma'],
+  [/upper lobe\b/gi, 'thùy trên'],
+  [/middle lobe\b/gi, 'thùy giữa'],
+  [/lower lobe\b/gi, 'thùy dưới'],
+  [/lymph node\b/gi, 'hạch lympho'],
+  [/bone marrow\b/gi, 'tủy xương'],
+  [/soft tissue\b/gi, 'mô mềm'],
+  [/bile duct\b/gi, 'đường mật'],
+  [/salivary gland\b/gi, 'tuyến nước bọt'],
+  [/urinary bladder\b/gi, 'bàng quang'],
+  [/renal pelvis\b/gi, 'bể thận'],
+  [/thyroid gland\b/gi, 'tuyến giáp'],
+  [/adrenal gland\b/gi, 'tuyến thượng thận'],
+  [/prostate gland\b/gi, 'tuyến tiền liệt'],
+  [/uterine cervix\b/gi, 'cổ tử cung'],
+  [/corpus uteri\b/gi, 'thân tử cung'],
+  [/small intestine\b/gi, 'ruột non'],
+  [/large intestine\b/gi, 'ruột già'],
+  [/oesophagus\b/gi, 'thực quản'],
+  [/esophagus\b/gi, 'thực quản'],
+  [/stomach\b/gi, 'dạ dày'],
+  [/colon\b/gi, 'đại tràng'],
+  [/rectum\b/gi, 'trực tràng'],
+  [/appendix\b/gi, 'ruột thừa'],
+  [/liver\b/gi, 'gan'],
+  [/pancreas\b/gi, 'tụy'],
+  [/gallbladder\b/gi, 'túi mật'],
+  [/lung\b/gi, 'phổi'],
+  [/breast\b/gi, 'vú'],
+  [/kidney\b/gi, 'thận'],
+  [/ovary\b/gi, 'buồng trứng'],
+  [/vagina\b/gi, 'âm đạo'],
+  [/vulva\b/gi, 'âm hộ'],
+  [/skin\b/gi, 'da'],
+  [/brain\b/gi, 'não'],
+  [/bone\b/gi, 'xương'],
   [/,?\s*nos\b/gi, ', không định loại khác (NOS)'],
   [/\btype\b/gi, 'típ'],
   [/\bof\b/gi, 'của'],
@@ -229,32 +229,28 @@ const REPLACEMENTS: Array<[RegExp, string]> = [
 
 const ENGLISH_RESIDUE = /\b(the|with|without|cell|cells|gland|glands|lesion|disease|syndrome|associated|arising|specified|overlapping|portion|quadrant|wall|duct|lobe|cavity|pharynx|mouth|lip|tongue|palate|tonsil|nose|ear|eye|heart|pleura|peritoneum|mediastinum|testis|penis|ureter|bladder|urethra|placenta)\b/i
 
-const sentenceCase = (value: string) => value
-  ? value.charAt(0).toUpperCase() + value.slice(1)
-  : value
-
 export const translateIcdoTerm = (value: unknown): IcdoTranslation => {
+  const text = EXACT[String(value || '').trim().toLowerCase()]
+  return text ? { text, status: 'curated' } : { text: '', status: 'source-only' }
+}
+
+/** Vietnamese words that should find this term in a search, including unreviewed ones. */
+export const icdoSearchText = (value: unknown): string => {
   const original = String(value || '').trim()
-  if (!original) return { text: '', status: 'source-only' }
-  const exact = EXACT[original.toLowerCase()]
-  if (exact) return { text: exact, status: 'curated' }
+  const reviewed = translateIcdoTerm(original).text
+  if (reviewed) return reviewed
 
   let translated = original
   let replacementCount = 0
-  for (const [pattern, replacement] of REPLACEMENTS) {
-    const next = translated.replace(pattern, replacement)
+  for (const [pattern, replacement] of SEARCH_WORDS) {
+    const next = translated.replace(pattern, ` ${replacement} `)
     if (next !== translated) replacementCount += 1
     translated = next
   }
-  translated = sentenceCase(translated.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim())
-  if (replacementCount >= 2 && !ENGLISH_RESIDUE.test(translated) && normalizePathologySearch(translated) !== normalizePathologySearch(original)) {
-    return { text: translated, status: 'assisted' }
-  }
-  return { text: '', status: 'source-only' }
+  return replacementCount >= 2 && !ENGLISH_RESIDUE.test(translated) ? translated : ''
 }
 
 export const icdoTranslationLabel = (status: TranslationStatus) => ({
   curated: 'Thuật ngữ Việt đã chuẩn hóa',
-  assisted: 'Bản dịch hỗ trợ y khoa',
   'source-only': 'Giữ nguyên danh pháp WHO/IARC',
 }[status])
