@@ -95,6 +95,16 @@ const joinedForm = (word: string) => {
   return joined.length >= 3 && /[a-z]/.test(joined) ? joined : ''
 }
 
+// Case descriptions write markers both ways ("Ki67", "HER-2") and the database
+// matches them literally, so a case search has to ask for every spelling.
+const MARKER_NAME = /(?<![\p{L}\d])(p|[a-z]{2,6})-?(\d{1,3}[a-z]{0,2})(?![\p{L}\d])/giu
+
+export const markerSpellings = (keyword: string) => [...new Set([
+  keyword,
+  keyword.replace(MARKER_NAME, '$1$2'),
+  keyword.replace(MARKER_NAME, '$1-$2'),
+])]
+
 const acronymFor = (value: unknown) => wordsFor(value)
   .filter((word) => !ACRONYM_STOP_WORDS.has(word))
   .map((word) => word.charAt(0))

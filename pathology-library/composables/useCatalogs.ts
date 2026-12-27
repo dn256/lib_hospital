@@ -30,7 +30,7 @@ export const useCatalogs = () => {
 
     const loadAll = async () => {
         const [o, d, t] = await Promise.all([
-            fetchAll('organs', 'id,name,parent_id'),
+            fetchAll('organs', 'id,name,parent_id,is_active'),
             fetchAll('diagnoses', 'id,name,parent_id,icdo_code'),
             fetchAll('tags', 'id,name')
         ])
