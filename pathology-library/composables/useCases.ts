@@ -86,6 +86,21 @@ export const useCases = () => {
         return data as string // new version_id
     }
 
+    // Returns the version that holds the changes: saving a published case creates
+    // a draft and leaves the public version as it is.
+    const saveVersion = async (versionId: string, payload: { organId: number; diagnosisId: number; description: string; note?: string | null; tagIds: number[] }) => {
+        const { data, error } = await supabase.rpc('save_case_version', {
+            p_version_id: versionId,
+            p_organ_id: payload.organId,
+            p_diagnosis_id: payload.diagnosisId,
+            p_description: payload.description,
+            p_note: payload.note ?? null,
+            p_tag_ids: payload.tagIds
+        })
+        if (error) throw error
+        return data as string
+    }
+
     const submitForReview = async (versionId: string) => {
         const { error } = await supabase.rpc('submit_for_review', { p_version_id: versionId })
         if (error) throw error
@@ -96,26 +111,37 @@ export const useCases = () => {
         if (error) throw error
     }
 
+    const publishNow = async (versionId: string) => {
+        const { error } = await supabase.rpc('publish_version', { p_version_id: versionId })
+        if (error) throw error
+    }
+
+    const returnToDraft = async (versionId: string, reason: string) => {
+        const { error } = await supabase.rpc('return_to_draft', { p_version_id: versionId, p_reason: reason })
+        if (error) throw error
+    }
+
+    const discardDraft = async (versionId: string) => {
+        const { error } = await supabase.rpc('discard_draft', { p_version_id: versionId })
+        if (error) throw error
+    }
+
+    // The public version that replaced an older one, if any.
+    const publishedVersionFor = async (versionId: string) => {
+        const { data, error } = await supabase.rpc('published_version_for', { p_version_id: versionId })
+        if (error) throw error
+        return data as string | null
+    }
+
     const archive = async (versionId: string, reason: string) => {
         const { error } = await supabase.rpc('archive_version', { p_version_id: versionId, p_reason: reason })
         if (error) throw error
     }
 
     const deleteCase = async (caseId: string) => {
-        // Delete all versions first (FK constraint)
-        const { error: verErr } = await supabase
-            .from('case_versions')
-            .delete()
-            .eq('case_id', caseId)
-        if (verErr) throw verErr
-
-        // Delete the case header
-        const { error: caseErr } = await supabase
-            .from('case_headers')
-            .delete()
-            .eq('id', caseId)
-        if (caseErr) throw caseErr
+        const { error } = await supabase.rpc('delete_case', { p_case_id: caseId })
+        if (error) throw error
     }
 
-    return { search, count, latestPublished, createCase, clonePublished, submitForReview, approvePublish, archive, deleteCase }
+    return { search, count, latestPublished, createCase, clonePublished, saveVersion, submitForReview, approvePublish, publishNow, returnToDraft, discardDraft, publishedVersionFor, archive, deleteCase }
 }
