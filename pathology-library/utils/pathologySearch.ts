@@ -95,15 +95,20 @@ const joinedForm = (word: string) => {
   return joined.length >= 3 && /[a-z]/.test(joined) ? joined : ''
 }
 
-// Case descriptions write markers both ways ("Ki67", "HER-2") and the database
-// matches them literally, so a case search has to ask for every spelling.
+// Case descriptions write markers both ways ("Ki67", "HER-2"), and diagnosis names
+// write codes both ways ("8070/ 3", "8140/3"). The database matches them literally,
+// so a case search has to ask for every spelling.
 const MARKER_NAME = /(?<![\p{L}\d])(p|[a-z]{2,6})-?(\d{1,3}[a-z]{0,2})(?![\p{L}\d])/giu
+const MORPHOLOGY_CODE = /(?<![\p{L}\d])([89]\d{3})\s*\/\s*(\d)(?![\p{L}\d])/gu
 
-export const markerSpellings = (keyword: string) => [...new Set([
-  keyword,
-  keyword.replace(MARKER_NAME, '$1$2'),
-  keyword.replace(MARKER_NAME, '$1-$2'),
-])]
+export const searchSpellings = (keyword: string) => {
+  const markers = [keyword, keyword.replace(MARKER_NAME, '$1$2'), keyword.replace(MARKER_NAME, '$1-$2')]
+  return [...new Set([
+    ...markers,
+    ...markers.map((spelling) => spelling.replace(MORPHOLOGY_CODE, '$1/$2')),
+    ...markers.map((spelling) => spelling.replace(MORPHOLOGY_CODE, '$1/ $2')),
+  ])]
+}
 
 const acronymFor = (value: unknown) => wordsFor(value)
   .filter((word) => !ACRONYM_STOP_WORDS.has(word))
