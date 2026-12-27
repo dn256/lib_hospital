@@ -40,22 +40,6 @@ export default defineNuxtConfig({
     strict: true
   },
 
-  modules: [
-    '@tresjs/nuxt',
-  ],
-
-  // Ensure TresJS only runs on client
-  tres: {
-    devtools: false,
-  },
-
-  // Optimize Vite for Three.js
-  vite: {
-    optimizeDeps: {
-      include: ['three'],
-    },
-  },
-
   app: {
     head: {
       htmlAttrs: { lang: 'vi' },
