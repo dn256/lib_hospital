@@ -161,7 +161,7 @@ const organIcons: Record<string, string> = {
   lung: 'mdi-lungs',
   colon: 'mdi-stomach',
   breast: 'mdi-ribbon',
-  hpb: 'mdi-liver',
+  hpb: 'mdi-water-outline',
   gyn: 'mdi-gender-female',
   gu: 'mdi-gender-male-female',
   skin: 'mdi-hand-back-left-outline',
