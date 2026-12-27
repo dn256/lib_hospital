@@ -23,5 +23,9 @@ export const useVietnameseFilter = () => {
         return normalizedTitle.includes(normalizedQuery)
     }
 
-    return { vietnameseFilter, removeDiacritics }
+    /** True when any of the values contains the query, ignoring case and diacritics. */
+    const matchesText = (values: unknown[], queryText: string): boolean =>
+        values.some(value => value != null && vietnameseFilter(String(value), queryText.trim()))
+
+    return { vietnameseFilter, matchesText, removeDiacritics }
 }

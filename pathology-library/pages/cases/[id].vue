@@ -7,7 +7,7 @@ import { useCases } from "~/composables/useCases";
 import { useVietnameseFilter } from "~/composables/useVietnameseFilter";
 import { usePermissions } from "~/composables/usePermissions";
 
-definePageMeta({ middleware: "auth" });
+definePageMeta({ layout: "library", middleware: "auth" });
 
 const { vietnameseFilter } = useVietnameseFilter();
 
@@ -23,7 +23,7 @@ const {
   publishedVersionFor,
   deleteCase,
 } = useCases();
-const { organs, diagnoses, tags, loadAll, addDiagnosis } = useCatalogs();
+const { organs, diagnoses, tags, loadAll, resolveDiagnosisId } = useCatalogs();
 const { isAdmin, canCreateCase } = usePermissions();
 
 const caseDetail = ref<any>(null);
@@ -54,8 +54,13 @@ const publicVersion = computed(() =>
     ? undefined
     : otherVersions.value.find((version) => version.status === "published"),
 );
-const casePath = (versionId: string, edit = false) =>
-  `/cases/${versionId}${edit ? "?edit=true" : ""}`;
+// Inside the split-screen workspace, every link must stay in embedded mode.
+const embedded = route.query.embed === "1";
+const libraryPath = embedded ? "/library?embed=1" : "/library";
+const casePath = (versionId: string, edit = false) => {
+  const query = [edit && "edit=true", embedded && "embed=1"].filter(Boolean);
+  return `/cases/${versionId}${query.length ? `?${query.join("&")}` : ""}`;
+};
 
 const organName = computed(() => {
   if (!caseDetail.value?.organ_id) return "N/A";
@@ -173,28 +178,17 @@ const loadData = async () => {
 const onSave = async (): Promise<string> => {
   saving.value = true;
   try {
-    let finalDiagnosisId = caseDetail.value.diagnosis_id;
-    if (typeof finalDiagnosisId === "object" && finalDiagnosisId !== null) {
-      finalDiagnosisId = (finalDiagnosisId as any).id;
-      caseDetail.value.diagnosis_id = finalDiagnosisId;
-    } else if (
-      typeof finalDiagnosisId === "string" &&
-      finalDiagnosisId.trim() !== ""
-    ) {
-      const existing = diagnoses.value.find(
-        (d: any) => d.name.toLowerCase() === finalDiagnosisId.toLowerCase(),
-      );
-      if (existing) {
-        finalDiagnosisId = existing.id;
-      } else {
-        finalDiagnosisId = await addDiagnosis(finalDiagnosisId.trim());
-      }
-      caseDetail.value.diagnosis_id = finalDiagnosisId;
-    }
+    // Check this first: a new diagnosis must not be left behind by a refused save.
+    if (!caseDetail.value.microscopic_description?.trim())
+      throw new Error("Cần nhập mô tả vi thể.");
+    const diagnosisId = await resolveDiagnosisId(caseDetail.value.diagnosis_id);
+    if (!caseDetail.value.organ_id || !diagnosisId)
+      throw new Error("Cần chọn cơ quan và chẩn đoán.");
+    caseDetail.value.diagnosis_id = diagnosisId;
 
     return await saveVersion(caseDetail.value.id, {
       organId: caseDetail.value.organ_id,
-      diagnosisId: finalDiagnosisId,
+      diagnosisId,
       description: caseDetail.value.microscopic_description,
       note: caseDetail.value.note,
       tagIds: selectedTagIds.value,
@@ -266,7 +260,7 @@ const handleSubmitReview = async () => {
 const handlePublishNow = async () => {
   if (
     !confirm(
-      "Xuất bản ngay phiên bản này? Case sẽ hiển thị công khai cho người dùng.",
+      "Xuất bản ngay phiên bản này? Ca bệnh sẽ hiển thị công khai cho người dùng.",
     )
   )
     return;
@@ -292,13 +286,13 @@ const handleDiscardDraft = async () => {
 const handleDelete = async () => {
   if (
     !confirm(
-      "Bạn có chắc muốn xóa case này?\nMọi phiên bản của ca, kể cả bản đang công khai, sẽ bị xóa và không thể hoàn tác!",
+      "Bạn có chắc muốn xóa ca bệnh này?\nMọi phiên bản của ca, kể cả bản đang công khai, sẽ bị xóa và không thể hoàn tác!",
     )
   )
     return;
   try {
     await deleteCase(caseDetail.value.case_id);
-    alert("Đã xóa case thành công!");
+    alert("Đã xóa ca bệnh thành công!");
     router.push("/");
   } catch (e: any) {
     alert("Lỗi khi xóa: " + e.message);
@@ -329,7 +323,7 @@ const toggleEdit = () => {
     <div v-else-if="!caseDetail" class="error">Không tìm thấy ca bệnh</div>
     <div v-else class="detail-card">
       <div class="actions-header">
-        <NuxtLink to="/library" class="back-link">← Quay lại danh sách</NuxtLink>
+        <NuxtLink :to="libraryPath" class="back-link">← Quay lại danh sách</NuxtLink>
         <div v-if="isAdmin || canCreateCase" class="edit-actions">
           <button v-if="!isEditing" @click="toggleEdit" class="btn btn-edit">
             {{ openVersion ? "Mở bản nháp" : "Chỉnh sửa" }}
@@ -353,7 +347,7 @@ const toggleEdit = () => {
         <!-- DETAIL VIEW -->
         <div class="header">
           <h1 class="title">{{ diagnosisName }}</h1>
-          <span class="status-badge">{{ caseDetail.status }}</span>
+          <span class="status-badge">{{ caseStatusLabel(caseDetail.status) }}</span>
         </div>
 
         <div class="meta-grid">
@@ -389,7 +383,7 @@ const toggleEdit = () => {
           Biên tập: {{ caseDetail.id?.substring(0, 8) }}...
         </h1>
         <div class="status-bar">
-          Trạng thái hiện tại: <strong>{{ caseDetail.status }}</strong>
+          Trạng thái hiện tại: <strong>{{ caseStatusLabel(caseDetail.status) }}</strong>
           <template v-if="savesAsDraft">
             · Khi lưu, thay đổi nằm trong bản nháp mới; bản này giữ nguyên.
           </template>
@@ -450,7 +444,7 @@ const toggleEdit = () => {
               </div>
 
               <div class="form-group">
-                <label>Tags</label>
+                <label>Thẻ</label>
                 <TagSelector v-model="selectedTagIds" :tags="tags" />
               </div>
             </div>
@@ -493,7 +487,7 @@ const toggleEdit = () => {
                 :disabled="saving"
                 class="btn btn-delete"
               >
-                🗑 Xóa case
+                🗑 Xóa ca bệnh
               </button>
             </div>
           </div>
@@ -541,6 +535,7 @@ const toggleEdit = () => {
 .detail-card {
   background: #fff;
   border-radius: 8px;
+  padding: 24px;
 }
 
 .header {
@@ -627,6 +622,8 @@ const toggleEdit = () => {
   padding: 40px;
   font-size: 18px;
   color: #666;
+  background: #fff;
+  border-radius: 8px;
 }
 
 /* Edit View styles */

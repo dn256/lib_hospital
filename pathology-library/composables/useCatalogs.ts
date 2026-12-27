@@ -1,6 +1,10 @@
 import { useState } from "nuxt/app"
 import { useSupabaseClient } from "./useSupabaseClient"
 
+const cleanName = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ')
+export const isSameCatalogName = (a: string, b: string) =>
+    cleanName(a).toLowerCase() === cleanName(b).toLowerCase()
+
 export const useCatalogs = () => {
     const supabase = useSupabaseClient()
 
@@ -46,5 +50,31 @@ export const useCatalogs = () => {
         return data.id
     }
 
-    return { organs, diagnoses, tags, loadAll, addDiagnosis }
+    // A combobox gives an id, an item, or the text of a diagnosis typed by hand.
+    // Create a diagnosis only when no other has that name.
+    const resolveDiagnosisId = async (value: unknown): Promise<number | null> => {
+        if (value && typeof value === 'object') return (value as { id: number }).id
+        if (typeof value !== 'string') return (value as number | undefined) ?? null
+        const name = cleanName(value)
+        if (!name) return null
+
+        const known = diagnoses.value.find(diagnosis => isSameCatalogName(diagnosis.name, name))
+        if (known) return known.id
+
+        // The list in this tab may be out of date or still loading.
+        const { data, error } = await supabase
+            .from('diagnoses')
+            .select('id,name,parent_id,icdo_code')
+            .ilike('name', name.replace(/[\\%_]/g, '\\$&'))
+            .order('id')
+            .limit(1)
+        if (error) throw error
+        if (data?.[0]) {
+            diagnoses.value.push(data[0])
+            return data[0].id
+        }
+        return await addDiagnosis(name)
+    }
+
+    return { organs, diagnoses, tags, loadAll, resolveDiagnosisId }
 }

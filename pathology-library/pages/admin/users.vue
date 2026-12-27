@@ -9,7 +9,8 @@ definePageMeta({
 })
 
 const supabase = useSupabaseClient()
-const { isAdmin, canManageUsers } = usePermissions()
+const { canManageUsers } = usePermissions()
+const { matchesText } = useVietnameseFilter()
 
 interface User {
     user_id: string
@@ -32,10 +33,10 @@ const selectedRole = ref('viewer')
 const saving = ref(false)
 
 const roleOptions = [
-    { title: 'Viewer - Chỉ xem', value: 'viewer' },
-    { title: 'Reviewer - Duyệt bài', value: 'reviewer' },
-    { title: 'Editor - Biên tập', value: 'editor' },
-    { title: 'Admin - Quản trị', value: 'admin' },
+    { title: 'Người xem - Chỉ xem', value: 'viewer' },
+    { title: 'Người duyệt - Duyệt bài', value: 'reviewer' },
+    { title: 'Biên tập viên - Soạn và sửa ca', value: 'editor' },
+    { title: 'Quản trị viên - Toàn quyền', value: 'admin' },
 ]
 
 const roleColors: Record<string, string> = {
@@ -70,12 +71,10 @@ const loadUsers = async () => {
 }
 
 const filteredUsers = computed(() => {
-    if (!searchKeyword.value) return users.value
-    const keyword = searchKeyword.value.toLowerCase()
+    const keyword = searchKeyword.value
+    if (!keyword?.trim()) return users.value
     return users.value.filter(u =>
-        u.display_name?.toLowerCase().includes(keyword) ||
-        u.email?.toLowerCase().includes(keyword) ||
-        u.role?.toLowerCase().includes(keyword)
+        matchesText([u.display_name, u.email, u.role, roleLabel(u.role)], keyword)
     )
 })
 
@@ -153,7 +152,7 @@ const formatDate = (dateStr: string) => {
             <v-row class="mb-6">
                 <v-col cols="12" md="6">
                     <v-text-field v-model="searchKeyword" label="Tìm kiếm người dùng"
-                        placeholder="Nhập tên hoặc role..." prepend-inner-icon="mdi-magnify" variant="outlined"
+                        placeholder="Nhập tên hoặc vai trò..." prepend-inner-icon="mdi-magnify" variant="outlined"
                         density="comfortable" hide-details clearable />
                 </v-col>
                 <v-col cols="12" md="6" class="d-flex align-center gap-4">
@@ -183,7 +182,7 @@ const formatDate = (dateStr: string) => {
                         <thead>
                             <tr>
                                 <th>Người dùng</th>
-                                <th>Role</th>
+                                <th>Vai trò</th>
                                 <th>Ngày tạo</th>
                                 <th>Cập nhật</th>
                                 <th class="text-right">Thao tác</th>
@@ -200,7 +199,7 @@ const formatDate = (dateStr: string) => {
                                         </v-avatar>
                                         <div class="user-info">
                                             <span class="user-name">
-                                                {{ user.display_name || 'Unnamed User' }}
+                                                {{ user.display_name || 'Chưa đặt tên' }}
                                             </span>
                                             <span class="user-id">
                                                 {{ user.user_id.substring(0, 8) }}...
@@ -210,7 +209,7 @@ const formatDate = (dateStr: string) => {
                                 </td>
                                 <td>
                                     <v-chip :color="roleColors[user.role] || 'grey'" size="small" variant="tonal">
-                                        {{ user.role || 'viewer' }}
+                                        {{ roleLabel(user.role) }}
                                     </v-chip>
                                 </td>
                                 <td>{{ formatDate(user.created_at) }}</td>
@@ -218,7 +217,7 @@ const formatDate = (dateStr: string) => {
                                 <td class="text-right">
                                     <v-btn variant="tonal" size="small" color="primary" @click="openEditDialog(user)">
                                         <v-icon start size="16">mdi-shield-edit</v-icon>
-                                        Đổi Role
+                                        Đổi vai trò
                                     </v-btn>
                                 </td>
                             </tr>
@@ -244,7 +243,7 @@ const formatDate = (dateStr: string) => {
                         <div>
                             <div class="font-weight-bold">{{ editingUser.display_name }}</div>
                             <div class="text-grey text-caption">
-                                Hiện tại: {{ editingUser.role }}
+                                Hiện tại: {{ roleLabel(editingUser.role) }}
                             </div>
                         </div>
                     </div>
@@ -254,7 +253,7 @@ const formatDate = (dateStr: string) => {
 
                     <v-alert v-if="selectedRole === 'admin'" type="warning" variant="tonal" density="compact"
                         class="mt-4">
-                        <strong>Cảnh báo:</strong> Admin có toàn quyền quản lý hệ thống!
+                        <strong>Cảnh báo:</strong> Quản trị viên có toàn quyền quản lý hệ thống!
                     </v-alert>
                 </v-card-text>
                 <v-card-actions>

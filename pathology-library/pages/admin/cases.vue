@@ -102,16 +102,6 @@ const getStatusColor = (status: string) => {
     }
 }
 
-const getStatusText = (status: string) => {
-    switch (status) {
-        case 'published': return 'Đã xuất bản'
-        case 'in_review': return 'Chờ duyệt'
-        case 'draft': return 'Bản nháp'
-        case 'archived': return 'Đã lưu trữ'
-        default: return status
-    }
-}
-
 // Watch filters
 let debounceTimer: any = null
 const handleFilterChange = () => {
@@ -125,13 +115,13 @@ const handleFilterChange = () => {
 }
 
 const handleDelete = async (c: any) => {
-    if (!confirm(`Xóa case "${c.case_id?.substring(0, 8)}..."?\nMọi phiên bản của ca, kể cả bản đang công khai, sẽ bị xóa và không thể hoàn tác!`)) return
+    if (!confirm(`Xóa ca bệnh "${c.case_id?.substring(0, 8)}..."?\nMọi phiên bản của ca, kể cả bản đang công khai, sẽ bị xóa và không thể hoàn tác!`)) return
     try {
         await deleteCase(c.case_id)
         await loadCases()
     } catch (e: any) {
         console.error('Error deleting case:', e)
-        alert('Lỗi khi xóa: ' + (e.message || 'Unknown error'))
+        alert('Lỗi khi xóa: ' + (e.message || 'Không rõ nguyên nhân'))
     }
 }
 </script>
@@ -141,12 +131,12 @@ const handleDelete = async (c: any) => {
         <!-- Header -->
         <div class="page-header mb-6">
             <div>
-                <h2 class="page-title">Quản lý Cases</h2>
-                <p class="page-subtitle">Xem và quản lý tất cả các case trong hệ thống</p>
+                <h2 class="page-title">Quản lý ca bệnh</h2>
+                <p class="page-subtitle">Xem và quản lý tất cả ca bệnh trong hệ thống</p>
             </div>
             <NuxtLink v-if="isEditor" to="/cases/new">
                 <v-btn color="primary" prepend-icon="mdi-plus">
-                    Tạo Case mới
+                    Tạo ca mới
                 </v-btn>
             </NuxtLink>
         </div>
@@ -190,14 +180,14 @@ const handleDelete = async (c: any) => {
 
                 <div v-else-if="filteredCases.length === 0" class="empty-state py-12 text-center">
                     <v-icon size="64" color="grey-lighten-2">mdi-file-search-outline</v-icon>
-                    <h3 class="mt-4 text-grey">Không tìm thấy case nào</h3>
-                    <p class="text-grey-darken-1">Thử thay đổi bộ lọc hoặc tạo case mới</p>
+                    <h3 class="mt-4 text-grey">Không tìm thấy ca bệnh nào</h3>
+                    <p class="text-grey-darken-1">Thử thay đổi bộ lọc hoặc tạo ca mới</p>
                 </div>
 
                 <v-table v-else hover>
                     <thead>
                         <tr>
-                            <th>Case ID</th>
+                            <th>Mã ca</th>
                             <th>Mô tả</th>
                             <th>Trạng thái</th>
                             <th>Cập nhật</th>
@@ -214,7 +204,7 @@ const handleDelete = async (c: any) => {
                             </td>
                             <td>
                                 <v-chip :color="getStatusColor(c.status)" size="small" variant="tonal">
-                                    {{ getStatusText(c.status) }}
+                                    {{ caseStatusLabel(c.status) }}
                                 </v-chip>
                             </td>
                             <td>
@@ -245,7 +235,7 @@ const handleDelete = async (c: any) => {
 
                 <div v-if="!loading && filteredCases.length" class="text-center pa-4">
                     <p class="text-grey-darken-1">
-                        Đang hiện {{ filteredCases.length }} case{{ hasMore ? ', còn nữa' : '' }}
+                        Đang hiện {{ filteredCases.length }} phiên bản{{ hasMore ? ', còn nữa' : '' }}
                     </p>
                     <p v-if="loadMoreError" class="text-error mt-2" role="alert">
                         Không tải thêm được. Vui lòng thử lại.

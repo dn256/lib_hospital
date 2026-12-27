@@ -53,12 +53,29 @@ export const useAuth = () => {
 
     const loadProfile = async () => {
         if (!user.value) return null
+        const { id, email, user_metadata: metadata } = user.value
 
-        const { data, error } = await supabase
+        const fetchProfile = () => supabase
             .from('profiles')
             .select('*')
-            .eq('user_id', user.value.id)
+            .eq('user_id', id)
             .maybeSingle()
+
+        let { data, error } = await fetchProfile()
+
+        // Accounts created before profiles existed have none, so administrators
+        // cannot see them or change their role. Add it, as a viewer, at sign-in.
+        if (!error && !data) {
+            const { error: insertError } = await supabase
+                .from('profiles')
+                .insert({ user_id: id, display_name: metadata?.display_name || email?.split('@')[0] })
+            // 23505: another request has just created it.
+            if (insertError && insertError.code !== '23505') {
+                console.error('Error creating profile:', insertError)
+            } else {
+                ({ data, error } = await fetchProfile())
+            }
+        }
 
         if (error) {
             console.error('Error loading profile:', error)
