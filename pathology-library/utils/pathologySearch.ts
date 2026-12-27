@@ -88,6 +88,23 @@ const wordsFor = (value: unknown) => normalizePathologySearch(value)
 
 const compactFor = (value: unknown) => normalizePathologySearch(value).replace(/[^a-z0-9]+/g, '')
 
+// "TTF-1" and "TTF1" are the same marker. Codes such as 8140/3 contain no letter
+// and stay literal, because 81403 is a different ICD-O-4 code.
+const joinedForm = (word: string) => {
+  const joined = word.replace(/[^a-z0-9]+/g, '')
+  return joined.length >= 3 && /[a-z]/.test(joined) ? joined : ''
+}
+
+// Case descriptions write markers both ways ("Ki67", "HER-2") and the database
+// matches them literally, so a case search has to ask for every spelling.
+const MARKER_NAME = /(?<![\p{L}\d])(p|[a-z]{2,6})-?(\d{1,3}[a-z]{0,2})(?![\p{L}\d])/giu
+
+export const markerSpellings = (keyword: string) => [...new Set([
+  keyword,
+  keyword.replace(MARKER_NAME, '$1$2'),
+  keyword.replace(MARKER_NAME, '$1-$2'),
+])]
+
 const acronymFor = (value: unknown) => wordsFor(value)
   .filter((word) => !ACRONYM_STOP_WORDS.has(word))
   .map((word) => word.charAt(0))
@@ -111,7 +128,7 @@ const createSearchContext = (fields: SearchField) => {
     compactFields: fieldList.map(compactFor).filter(Boolean),
     compactCombined: compactFor(combined),
     words,
-    wordSet: new Set(words.flatMap((word) => word.split(/[^a-z0-9]+/).filter(Boolean))),
+    wordSet: new Set(words.flatMap((word) => [...word.split(/[^a-z0-9]+/), joinedForm(word)].filter(Boolean))),
     acronyms: acronymCandidates(fieldList),
   }
 }
@@ -132,7 +149,7 @@ const phraseMatchesContext = (phrase: string, context: ReturnType<typeof createS
 }
 
 const tokenMatches = (token: string, context: ReturnType<typeof createSearchContext>) => {
-  if (context.wordSet.has(token)) return true
+  if (context.wordSet.has(token) || context.wordSet.has(joinedForm(token))) return true
   const aliases = PATHOLOGY_ALIASES[token]
   if (aliases) {
     return aliases.some((alias) => phraseMatchesContext(alias, context))

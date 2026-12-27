@@ -1,4 +1,5 @@
 import { useSupabaseClient } from "./useSupabaseClient"
+import { markerSpellings } from "~/utils/pathologySearch"
 
 type SearchParams = {
     keyword?: string
@@ -14,26 +15,57 @@ export const useCases = () => {
     const supabase = useSupabaseClient()
 
     const count = async (p: SearchParams) => {
-        const { count: countRes, error } = await supabase.from('case_versions')
-            .select('id', { count: 'estimated', head: true })
+        let query = supabase.from('case_versions')
+            .select('id', { count: 'exact', head: true })
             .in('status', p.status || ['published'])
+        if (p.organIds) query = query.in('organ_id', p.organIds)
 
+        const { count: countRes, error } = await query
         if (error) throw error
         return countRes
     }
 
-    const search = async (p: SearchParams) => {
+    const searchKeyword = async (p: SearchParams, keyword: string, limit: number, offset: number) => {
         const { data, error } = await supabase.rpc('search_case_versions', {
-            p_keyword: p.keyword ?? '',
+            p_keyword: keyword,
             p_organ_ids: p.organIds ?? null,
             p_diagnosis_ids: p.diagnosisIds ?? null,
             p_tag_ids: p.tagIds ?? null,
             p_status: p.status ?? ['published'],
-            p_limit: p.limit ?? 50,
-            p_offset: p.offset ?? 0
+            p_limit: limit,
+            p_offset: offset
         })
         if (error) throw error
         return data
+    }
+
+    const search = async (p: SearchParams) => {
+        const limit = p.limit ?? 50
+        const offset = p.offset ?? 0
+        const spellings = markerSpellings(p.keyword ?? '')
+        if (spellings.length === 1) return searchKeyword(p, spellings[0]!, limit, offset)
+
+        // Read each spelling from the start, then merge in the database's own order
+        // (rank, then newest) so that every page follows on from the one before.
+        const pages = await Promise.all(spellings.map(keyword => searchKeyword(p, keyword, offset + limit, 0)))
+        const rows = new Map<string, any>()
+        for (const row of pages.flatMap(page => page ?? [])) {
+            const known = rows.get(row.version_id)
+            if (!known || row.rank > known.rank) rows.set(row.version_id, row)
+        }
+        return [...rows.values()]
+            .sort((a, b) => b.rank - a.rank || Date.parse(b.updated_at) - Date.parse(a.updated_at))
+            .slice(offset, offset + limit)
+    }
+
+    const latestPublished = async (limit: number) => {
+        const { data, error } = await supabase.from('case_versions')
+            .select('id, updated_at, organ:organs(name), diagnosis:diagnoses(name)')
+            .eq('status', 'published')
+            .order('updated_at', { ascending: false })
+            .limit(limit)
+        if (error) throw error
+        return data ?? []
     }
 
     const createCase = async (payload: { organId: number; diagnosisId: number; description: string; note?: string; publishImmediately?: boolean }) => {
@@ -85,5 +117,5 @@ export const useCases = () => {
         if (caseErr) throw caseErr
     }
 
-    return { search, count, createCase, clonePublished, submitForReview, approvePublish, archive, deleteCase }
+    return { search, count, latestPublished, createCase, clonePublished, submitForReview, approvePublish, archive, deleteCase }
 }

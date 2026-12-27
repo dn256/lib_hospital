@@ -7,6 +7,8 @@ import { useCases } from "~/composables/useCases";
 import { useVietnameseFilter } from "~/composables/useVietnameseFilter";
 import { usePermissions } from "~/composables/usePermissions";
 
+definePageMeta({ middleware: "auth" });
+
 const { vietnameseFilter } = useVietnameseFilter();
 
 const route = useRoute();
@@ -21,6 +23,7 @@ const caseDetail = ref<any>(null);
 const selectedTagIds = ref<number[]>([]);
 
 const loading = ref(true);
+const loadError = ref(false);
 const isEditing = ref(route.query.edit === "true");
 const saving = ref(false);
 
@@ -49,34 +52,29 @@ const diagnosisName = computed(() => {
 });
 
 onMounted(async () => {
-  await loadAll();
+  // The case query already includes its organ and diagnosis names. Catalogs only
+  // feed the edit form, so they must not delay the case itself.
   await loadData();
+  loadAll().catch(console.error);
 });
 
 const loadData = async () => {
   loading.value = true;
+  loadError.value = false;
   try {
-    // Find the case version
     const { data, error } = await supabase
       .from("case_versions")
       .select("*, organ:organs(id, name), diagnosis:diagnoses(id, name)")
-      .eq("version_id", id)
+      .eq("id", id)
       .maybeSingle();
-
-    let dbId = id;
+    // 22P02: the address does not contain a valid case id.
+    if (error && error.code !== "22P02") throw error;
     if (!data) {
-      const { data: data2, error: error2 } = await supabase
-        .from("case_versions")
-        .select("*, organ:organs(id, name), diagnosis:diagnoses(id, name)")
-        .eq("id", id)
-        .single();
-      if (error2) throw error2;
-      caseDetail.value = { ...data2 };
-      dbId = data2.id;
-    } else {
-      caseDetail.value = { ...data };
-      dbId = data.id;
+      caseDetail.value = null;
+      return;
     }
+    caseDetail.value = { ...data };
+    const dbId = data.id;
 
     // Add to catalogs if missing (so that v-autocomplete can show the name)
     if (caseDetail.value.organ_id) {
@@ -118,6 +116,7 @@ const loadData = async () => {
     }
   } catch (e) {
     console.error(e);
+    loadError.value = true;
   } finally {
     loading.value = false;
   }
@@ -269,10 +268,14 @@ const toggleEdit = () => {
 <template>
   <div class="container">
     <div v-if="loading" class="loading">Đang tải...</div>
+    <div v-else-if="!caseDetail && loadError" class="error" role="alert">
+      Không tải được ca bệnh. Vui lòng kiểm tra kết nối mạng.
+      <button class="btn" @click="loadData">Thử lại</button>
+    </div>
     <div v-else-if="!caseDetail" class="error">Không tìm thấy ca bệnh</div>
     <div v-else class="detail-card">
       <div class="actions-header">
-        <NuxtLink to="/" class="back-link">← Quay lại danh sách</NuxtLink>
+        <NuxtLink to="/library" class="back-link">← Quay lại danh sách</NuxtLink>
         <div v-if="isAdmin || canCreateCase" class="edit-actions">
           <button v-if="!isEditing" @click="toggleEdit" class="btn btn-edit">
             Chỉnh sửa
@@ -296,7 +299,7 @@ const toggleEdit = () => {
           <div class="meta-item">
             <span class="label">Ngày cập nhật:</span>
             <span class="value">{{
-              new Date(caseDetail.updated_at).toLocaleDateString()
+              new Date(caseDetail.updated_at).toLocaleDateString("vi-VN")
             }}</span>
           </div>
         </div>

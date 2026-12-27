@@ -23,20 +23,23 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
         })
     }
 
-    // Check for admin/editor routes
-    const adminRoutes = ['/admin']
-    const isAdminRoute = adminRoutes.some(route => to.path.startsWith(route))
+    // Routes limited to specific roles. The database enforces the same rules.
+    const restrictedRoutes = [
+        { path: '/admin', roles: ['admin', 'editor', 'reviewer'] },
+        { path: '/reviewer', roles: ['admin', 'editor', 'reviewer'] },
+        { path: '/cases/new', roles: ['admin', 'editor'] },
+    ]
+    const restricted = restrictedRoutes.find(route => to.path === route.path || to.path.startsWith(`${route.path}/`))
 
-    if (isAdminRoute) {
+    if (restricted) {
         // Load profile if not available
         if (!profile.value) {
             await loadProfile()
         }
 
         const userRole = profile.value?.role || 'viewer'
-        const allowedRoles = ['admin', 'editor', 'reviewer']
 
-        if (!allowedRoles.includes(userRole)) {
+        if (!restricted.roles.includes(userRole)) {
             // User doesn't have permission
             return navigateTo('/')
         }

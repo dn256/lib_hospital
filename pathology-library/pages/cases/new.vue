@@ -3,6 +3,8 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVietnameseFilter } from '~/composables/useVietnameseFilter'
 
+definePageMeta({ middleware: 'auth' })
+
 const { vietnameseFilter } = useVietnameseFilter()
 
 const { createCase } = useCases()
