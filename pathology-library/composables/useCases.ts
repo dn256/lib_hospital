@@ -1,5 +1,5 @@
 import { useSupabaseClient } from "./useSupabaseClient"
-import { markerSpellings } from "~/utils/pathologySearch"
+import { searchSpellings } from "~/utils/pathologySearch"
 
 type SearchParams = {
     keyword?: string
@@ -42,7 +42,7 @@ export const useCases = () => {
     const search = async (p: SearchParams) => {
         const limit = p.limit ?? 50
         const offset = p.offset ?? 0
-        const spellings = markerSpellings(p.keyword ?? '')
+        const spellings = searchSpellings(p.keyword ?? '')
         if (spellings.length === 1) return searchKeyword(p, spellings[0]!, limit, offset)
 
         // Read each spelling from the start, then merge in the database's own order
