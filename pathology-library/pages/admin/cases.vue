@@ -97,7 +97,7 @@ const getStatusColor = (status: string) => {
         case 'published': return 'success'
         case 'in_review': return 'info'
         case 'draft': return 'warning'
-        case 'archived': return 'grey'
+        case 'archived': return 'blue-grey-darken-2'
         default: return 'default'
     }
 }
@@ -175,13 +175,13 @@ const handleDelete = async (c: any) => {
             <v-card-text class="pa-0">
                 <div v-if="loading" class="text-center py-12">
                     <v-progress-circular indeterminate color="primary" size="48" />
-                    <p class="mt-4 text-grey">Đang tải dữ liệu...</p>
+                    <p class="mt-4 text-grey-darken-2">Đang tải dữ liệu...</p>
                 </div>
 
                 <div v-else-if="filteredCases.length === 0" class="empty-state py-12 text-center">
                     <v-icon size="64" color="grey-lighten-2">mdi-file-search-outline</v-icon>
-                    <h3 class="mt-4 text-grey">Không tìm thấy ca bệnh nào</h3>
-                    <p class="text-grey-darken-1">Thử thay đổi bộ lọc hoặc tạo ca mới</p>
+                    <h3 class="mt-4 text-grey-darken-2">Không tìm thấy ca bệnh nào</h3>
+                    <p class="text-grey-darken-2">Thử thay đổi bộ lọc hoặc tạo ca mới</p>
                 </div>
 
                 <v-table v-else hover>
@@ -234,7 +234,7 @@ const handleDelete = async (c: any) => {
                 </v-table>
 
                 <div v-if="!loading && filteredCases.length" class="text-center pa-4">
-                    <p class="text-grey-darken-1">
+                    <p class="text-grey-darken-2">
                         Đang hiện {{ filteredCases.length }} phiên bản{{ hasMore ? ', còn nữa' : '' }}
                     </p>
                     <p v-if="loadMoreError" class="text-error mt-2" role="alert">

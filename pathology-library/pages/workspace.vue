@@ -166,9 +166,9 @@ const resizeWithKeys = (event: KeyboardEvent) => {
 <style scoped>
 .workspace-page { min-height: calc(100dvh - 68px); display: flex; flex-direction: column; background: #e9eff2; }
 .workspace-toolbar { min-height: 88px; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 24px; background: #fff; border-bottom: 1px solid #d2dde2; }
-.workspace-title p { margin: 0; color: #16877e; font-size: .64rem; font-weight: 900; }
+.workspace-title p { margin: 0; color: #11726a; font-size: .75rem; font-weight: 900; }
 .workspace-title h1 { margin: 2px 0 0; color: #15384b; font: 700 1.45rem var(--font-heading); }
-.workspace-title span { color: #718691; font-size: .7rem; }
+.workspace-title span { color: #586972; font-size: .75rem; }
 .view-actions { display: flex; align-items: center; gap: 8px; }
 .pane-grid { flex: 1; padding: 10px; display: grid; grid-template-columns: var(--left-size) 14px var(--right-size); grid-template-areas: "left divider right"; }
 .pane-grid.focus-left { grid-template-columns: minmax(0,1fr); grid-template-areas: "left"; }

@@ -20,6 +20,12 @@ const form = ref({
     note: ''
 })
 const loading = ref(false)
+const { markSaved } = useUnsavedChanges(() => [
+    form.value.organId ?? null,
+    form.value.diagnosisId || null,
+    form.value.description,
+    form.value.note
+])
 
 onMounted(() => {
     loadAll().catch(console.error)
@@ -62,6 +68,7 @@ const onSubmit = async () => {
             note: ''
         }
         publishImmediately.value = false
+        markSaved()
 
     } catch (e: any) {
         console.error(e)
@@ -91,13 +98,13 @@ const onSubmit = async () => {
             </div>
 
             <div class="form-group">
-                <label class="label">Mô tả vi thể <span class="req">*</span></label>
-                <textarea v-model="form.description" rows="10" required class="input-control"></textarea>
+                <label class="label" for="case-description">Mô tả vi thể <span class="req">*</span></label>
+                <textarea id="case-description" v-model="form.description" rows="10" required class="input-control"></textarea>
             </div>
 
             <div class="form-group">
-                <label class="label">Ghi chú</label>
-                <textarea v-model="form.note" rows="3" class="input-control"></textarea>
+                <label class="label" for="case-note">Ghi chú</label>
+                <textarea id="case-note" v-model="form.note" rows="3" class="input-control"></textarea>
             </div>
 
             <!-- Admin: Publish immediately option -->

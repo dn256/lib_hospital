@@ -15,6 +15,11 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
         }
     }
 
+    // After a password-reset link, the new password comes first.
+    if (user.value && useState('password-recovery', () => '').value === 'ready') {
+        return navigateTo('/login')
+    }
+
     // If still no user after session recovery, redirect to login
     if (!user.value) {
         return navigateTo({

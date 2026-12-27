@@ -7,8 +7,10 @@ import { useVietnameseFilter } from "~/composables/useVietnameseFilter";
 definePageMeta({ layout: "library", middleware: "auth" });
 
 const { vietnameseFilter } = useVietnameseFilter();
+const { label, tr } = useLibraryLanguage();
 
 const route = useRoute();
+const router = useRouter();
 const embedded = computed(() => route.query.embed === "1");
 const casePath = (versionId: string) => `/cases/${versionId}${embedded.value ? "?embed=1" : ""}`;
 const { search, count, latestPublished } = useCases();
@@ -42,8 +44,61 @@ const mounted = ref(false);
 const activeCategory = ref<number | null>(null);
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
+// The search lives in the address, so Back, reload and "Quay lại danh sách" keep it.
+const libraryReturn = useState("library-return", () => "/library");
+const openedCase = useState<{ path: string; versionId: string; loaded: number } | null>("library-opened-case", () => null);
+const queryIds = (value: unknown) => String(value ?? "").split(",").map(Number).filter(id => Number.isInteger(id) && id > 0);
+const searchQuery = (): Record<string, string> => ({
+  ...(keyword.value?.trim() && { q: keyword.value.trim() }),
+  ...(selectedOrgans.value.length && { organs: selectedOrgans.value.join(",") }),
+  ...(selectedDiagnosis.value && { diagnosis: String(selectedDiagnosis.value) }),
+  ...(selectedTag.value && { tag: String(selectedTag.value) }),
+  ...(browseAll.value && { all: "1" }),
+});
+const addressMatchesSearch = () => {
+  const current = searchQuery();
+  return ["q", "organs", "diagnosis", "tag", "all"].every(key => (route.query[key] ?? "") === (current[key] ?? ""));
+};
+const writeAddress = async () => {
+  if (route.path !== "/library") return;
+  if (!addressMatchesSearch()) {
+    await router.replace({ path: "/library", query: { ...(embedded.value && { embed: "1" }), ...searchQuery() } });
+  }
+  libraryReturn.value = route.fullPath;
+};
+const readAddress = () => {
+  const { q, organs: organIds, diagnosis, tag, all } = route.query;
+  keyword.value = typeof q === "string" ? q : "";
+  selectedOrgans.value = queryIds(organIds);
+  selectedDiagnosis.value = queryIds(diagnosis)[0] ?? null;
+  selectedTag.value = queryIds(tag)[0] ?? null;
+  browseAll.value = all === "1";
+};
+const rememberCase = (versionId: string) => {
+  openedCase.value = { path: route.fullPath, versionId, loaded: rows.value.length };
+};
+const restoreSearch = async () => {
+  readAddress();
+  libraryReturn.value = route.fullPath;
+  await nextTick();
+  await performSearch();
+  if (!showResults.value) return;
+  const opened = openedCase.value?.path === route.fullPath ? openedCase.value : null;
+  openedCase.value = null;
+  while (opened && rows.value.length < opened.loaded && hasMore.value && !loadMoreError.value) await loadMore();
+  await nextTick();
+  const card = opened && document.getElementById(`case-${opened.versionId}`);
+  if (card) card.scrollIntoView({ block: "center" });
+  else scrollToResults();
+};
+// Back, or the menu entry, changes the address while this page stays open.
+watch(() => route.query, () => {
+  if (route.path === "/library" && !addressMatchesSearch()) void restoreSearch();
+});
+
 onMounted(async () => {
   mounted.value = true;
+  void restoreSearch();
   await Promise.all([
     loadAll().then(() => {
       stats.value.totalOrgans = organs.value.length;
@@ -103,6 +158,7 @@ const performSearch = async () => {
   loadMoreError.value = false;
   loadingMore.value = false;
   hasMore.value = false;
+  void writeAddress();
   if (!hasCriteria.value) {
     rows.value = [];
     showResults.value = false;
@@ -214,9 +270,11 @@ const clearFilters = () => {
 };
 
 const resultCountLabel = computed(() => {
-  if (loading.value) return "Đang tìm…";
-  if (searchError.value) return "Lỗi tải";
-  return hasMore.value ? `Đang hiện ${rows.value.length} ca, còn nữa` : `${rows.value.length} kết quả`;
+  if (loading.value) return tr("Đang tìm…");
+  if (searchError.value) return tr("Lỗi tải");
+  return hasMore.value
+    ? label(`Đang hiện ${rows.value.length} ca, còn nữa`, `Showing ${rows.value.length} cases, more available`)
+    : label(`${rows.value.length} kết quả`, `${rows.value.length} results`);
 });
 
 const getOrganName = (rowOrId: any) => {
@@ -417,25 +475,24 @@ const highlights = [
                   <v-icon size="14" color="accent" class="mr-1">{{
                     t.icon
                   }}</v-icon>
-                  <span>{{ t.label }}</span>
+                  <span>{{ tr(t.label) }}</span>
                 </div>
               </div>
 
               <h1 class="hero-title animate-slide-up">
-                Thư viện<br />
-                <span class="highlight">Mô Bệnh Học</span>
+                {{ tr('Thư viện') }}<br />
+                <span class="highlight">{{ tr('Mô Bệnh Học') }}</span>
               </h1>
 
               <p class="hero-description animate-slide-up delay-1">
-                Tra cứu ca mô bệnh học đã công bố theo cơ quan, chẩn đoán
-                hoặc mô tả vi thể.
+                {{ tr('Tra cứu ca mô bệnh học đã công bố theo cơ quan, chẩn đoán hoặc mô tả vi thể.') }}
               </p>
 
               <!-- Quick Search -->
               <div class="quick-search animate-slide-up delay-2">
                 <v-text-field
                   v-model="keyword"
-                  placeholder="Tìm kiếm mẫu bệnh, chẩn đoán, mô tả..."
+                  :placeholder="tr('Tìm kiếm mẫu bệnh, chẩn đoán, mô tả...')"
                   variant="solo"
                   bg-color="white"
                   hide-details
@@ -454,14 +511,14 @@ const highlights = [
                       size="small"
                       @click="handleQuickSearch"
                     >
-                      Tìm kiếm
+                      {{ tr('Tìm kiếm') }}
                     </v-btn>
                   </template>
                 </v-text-field>
 
                 <!-- Popular searches -->
                 <div class="popular-searches mt-4">
-                  <span class="label">Phổ biến:</span>
+                  <span class="label">{{ tr('Phổ biến:') }}</span>
                   <v-chip
                     v-for="popular in popularSearches"
                     :key="popular"
@@ -479,17 +536,17 @@ const highlights = [
               <div class="stats-row animate-slide-up delay-3">
                 <div class="stat-box">
                   <div class="stat-value">{{ stats.totalCases ?? "—" }}</div>
-                  <div class="stat-label">Mẫu bệnh phẩm</div>
+                  <div class="stat-label">{{ tr('Mẫu bệnh phẩm') }}</div>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-box">
                   <div class="stat-value">{{ stats.totalOrgans ?? "—" }}</div>
-                  <div class="stat-label">Hệ cơ quan</div>
+                  <div class="stat-label">{{ tr('Hệ cơ quan') }}</div>
                 </div>
                 <div class="stat-divider"></div>
                 <div class="stat-box">
                   <div class="stat-value">{{ stats.totalDiagnoses ?? "—" }}</div>
-                  <div class="stat-label">Chẩn đoán</div>
+                  <div class="stat-label">{{ tr('Chẩn đoán') }}</div>
                 </div>
               </div>
             </v-col>
@@ -497,7 +554,7 @@ const highlights = [
             <!-- Right: Featured Cards -->
             <v-col cols="12" lg="6" class="hero-visual d-none d-lg-block">
               <div class="featured-grid">
-                <p v-if="latestCases.length" class="latest-heading">Ca mới cập nhật</p>
+                <p v-if="latestCases.length" class="latest-heading">{{ tr('Ca mới cập nhật') }}</p>
                 <NuxtLink
                   v-for="(latest, idx) in latestCases"
                   :key="latest.id"
@@ -509,10 +566,10 @@ const highlights = [
                     <v-icon color="white">mdi-flask</v-icon>
                   </div>
                   <div class="specimen-info">
-                    <div class="specimen-title">{{ latest.diagnosis?.name || "Chưa có chẩn đoán" }}</div>
+                    <div class="specimen-title">{{ latest.diagnosis?.name || tr('Chưa có chẩn đoán') }}</div>
                     <div class="specimen-meta">
                       <v-icon size="12">mdi-folder</v-icon>
-                      {{ latest.organ?.name || "Chưa rõ cơ quan" }}
+                      {{ latest.organ?.name || tr('Chưa rõ cơ quan') }}
                       <span class="dot">•</span>
                       <v-icon size="12">mdi-calendar</v-icon>
                       {{ new Date(latest.updated_at).toLocaleDateString("vi-VN") }}
@@ -533,19 +590,19 @@ const highlights = [
         <v-container>
           <div class="section-header">
             <div>
-              <h2 class="section-title">Khám phá theo Hệ cơ quan</h2>
+              <h2 class="section-title">{{ tr('Khám phá theo Hệ cơ quan') }}</h2>
               <p class="section-subtitle">
-                Chọn danh mục để xem các mẫu bệnh phẩm liên quan
+                {{ tr('Chọn danh mục để xem các mẫu bệnh phẩm liên quan') }}
               </p>
             </div>
             <v-btn
               variant="text"
-              color="primary"
+              color="white"
               append-icon="mdi-arrow-right"
               class="d-none d-sm-flex"
               @click="showAllCases"
             >
-              Xem tất cả
+              {{ tr('Xem tất cả') }}
             </v-btn>
           </div>
 
@@ -571,8 +628,8 @@ const highlights = [
                 <div class="category-icon" :style="{ background: cat.color }">
                   <v-icon color="white" size="28">{{ cat.icon }}</v-icon>
                 </div>
-                <div class="category-name">{{ cat.title }}</div>
-                <div class="category-count">{{ categoryCounts[index] ?? "—" }} mẫu</div>
+                <div class="category-name">{{ tr(cat.title) }}</div>
+                <div class="category-count">{{ categoryCounts[index] ?? "—" }} {{ tr('mẫu') }}</div>
                 <div class="category-arrow">
                   <v-icon size="20">mdi-arrow-right</v-icon>
                 </div>
@@ -592,10 +649,9 @@ const highlights = [
                   <v-icon color="white" size="24">mdi-filter-variant</v-icon>
                 </div>
                 <div class="ml-4">
-                  <div class="text-h6 font-weight-bold">Tìm kiếm nâng cao</div>
-                  <div class="text-caption text-grey">
-                    Lọc theo nhiều tiêu chí để tìm chính xác mẫu bệnh phẩm bạn
-                    cần
+                  <div class="text-h6 font-weight-bold">{{ tr('Tìm kiếm nâng cao') }}</div>
+                  <div class="text-caption text-grey-darken-2">
+                    {{ tr('Lọc theo nhiều tiêu chí để tìm chính xác mẫu bệnh phẩm bạn cần') }}
                   </div>
                 </div>
               </div>
@@ -604,8 +660,8 @@ const highlights = [
                 <v-col cols="12" md="3">
                   <v-text-field
                     v-model="keyword"
-                    label="Từ khóa"
-                    placeholder="Nhập từ khóa..."
+                    :label="tr('Từ khóa')"
+                    :placeholder="tr('Nhập từ khóa...')"
                     prepend-inner-icon="mdi-magnify"
                     variant="outlined"
                     density="comfortable"
@@ -622,7 +678,7 @@ const highlights = [
                     :items="organs"
                     item-title="name"
                     item-value="id"
-                    label="Cơ quan"
+                    :label="tr('Cơ quan')"
                     prepend-inner-icon="mdi-human"
                     variant="outlined"
                     density="comfortable"
@@ -637,7 +693,7 @@ const highlights = [
                     :items="diagnoses"
                     item-title="name"
                     item-value="id"
-                    label="Chẩn đoán"
+                    :label="tr('Chẩn đoán')"
                     prepend-inner-icon="mdi-bacteria"
                     variant="outlined"
                     density="comfortable"
@@ -656,7 +712,7 @@ const highlights = [
                     @click="performSearch"
                   >
                     <v-icon start>mdi-magnify</v-icon>
-                    Tìm kiếm
+                    {{ tr('Tìm kiếm') }}
                   </v-btn>
                 </v-col>
               </v-row>
@@ -669,7 +725,7 @@ const highlights = [
                   @click="clearFilters"
                   prepend-icon="mdi-close"
                 >
-                  Xóa tất cả bộ lọc
+                  {{ tr('Xóa tất cả bộ lọc') }}
                 </v-chip>
                 <v-chip
                   color="primary"
@@ -686,8 +742,8 @@ const highlights = [
       </section>
 
       <v-container v-if="catalogError">
-        <v-alert type="warning" variant="tonal" density="compact">
-          Một phần danh mục hoặc thống kê chưa tải được. Bạn vẫn có thể thử tìm theo từ khóa.
+        <v-alert type="warning" color="#ffcc80" variant="tonal" density="compact">
+          {{ tr('Một phần danh mục hoặc thống kê chưa tải được. Bạn vẫn có thể thử tìm theo từ khóa.') }}
         </v-alert>
       </v-container>
 
@@ -695,18 +751,19 @@ const highlights = [
       <section v-if="showResults" id="results" class="results-section">
         <v-container>
           <div class="section-header mb-6">
-            <h2 class="section-title">Kết quả tìm kiếm</h2>
+            <h2 class="section-title">{{ tr('Kết quả tìm kiếm') }}</h2>
           </div>
 
           <v-alert v-if="!loading && searchError" type="error" variant="tonal" role="alert">
-            Không thể tải kết quả tìm kiếm.
-            <v-btn variant="text" @click="performSearch">Thử lại</v-btn>
+            {{ tr('Không thể tải kết quả tìm kiếm.') }}
+            <v-btn variant="text" @click="performSearch">{{ tr('Thử lại') }}</v-btn>
           </v-alert>
-          <v-progress-linear v-if="loading" indeterminate aria-label="Đang tìm ca bệnh" />
+          <v-progress-linear v-if="loading" indeterminate :aria-label="tr('Đang tìm ca bệnh')" />
 
           <v-row v-if="!loading && !searchError && rows.length > 0">
             <v-col
-              v-for="(row, i) in rows"
+              v-for="row in rows"
+              :id="`case-${row.version_id}`"
               :key="row.version_id || row.id"
               cols="12"
               sm="6"
@@ -718,7 +775,7 @@ const highlights = [
                 @click="openPreview(row)"
               >
                 <div class="result-header">
-                  <v-chip size="small" color="teal" variant="tonal">
+                  <v-chip size="small" color="teal-darken-3" variant="tonal">
                     <v-icon start size="14">mdi-human</v-icon>
                     {{ getOrganName(row) }}
                   </v-chip>
@@ -732,14 +789,14 @@ const highlights = [
                   </p>
                 </v-card-text>
                 <v-card-actions class="result-actions">
-                  <NuxtLink :to="casePath(row.version_id)" @click.stop>
+                  <NuxtLink :to="casePath(row.version_id)" @click.stop="rememberCase(row.version_id)">
                     <v-btn
                       variant="text"
                       color="primary"
                       size="small"
                       append-icon="mdi-arrow-right"
                     >
-                      Xem chi tiết
+                      {{ tr('Xem chi tiết') }}
                     </v-btn>
                   </NuxtLink>
                 </v-card-actions>
@@ -749,10 +806,10 @@ const highlights = [
 
           <div v-if="!loading && hasMore" class="text-center mt-8">
             <v-alert v-if="loadMoreError" type="error" variant="tonal" role="alert" class="mb-4 text-left">
-              Không tải thêm được kết quả. Vui lòng thử lại.
+              {{ tr('Không tải thêm được kết quả. Vui lòng thử lại.') }}
             </v-alert>
             <v-btn color="accent" size="large" rounded="pill" :loading="loadingMore" @click="loadMore">
-              Xem thêm ca
+              {{ tr('Xem thêm ca') }}
             </v-btn>
           </div>
 
@@ -763,9 +820,9 @@ const highlights = [
             <v-icon size="80" color="grey-lighten-2" class="mb-4"
               >mdi-folder-search</v-icon
             >
-            <h3 class="text-h6 text-grey">Không tìm thấy kết quả phù hợp</h3>
+            <h3 class="text-h6 text-grey">{{ tr('Không tìm thấy kết quả phù hợp') }}</h3>
             <p class="text-body-2 text-grey-darken-1">
-              Hãy thử với từ khóa khác hoặc mở rộng bộ lọc
+              {{ tr('Hãy thử với từ khóa khác hoặc mở rộng bộ lọc') }}
             </p>
           </div>
         </v-container>
@@ -791,7 +848,7 @@ const highlights = [
           <v-card-text class="pa-6">
             <!-- Organ & Diagnosis chips -->
             <div class="d-flex flex-wrap gap-2 mb-5 justify-space-between">
-              <v-chip color="teal" variant="tonal" size="small">
+              <v-chip color="teal-darken-3" variant="tonal" size="small">
                 <v-icon start size="14">mdi-human</v-icon>
                 {{ getOrganName(previewCase) }}
               </v-chip>
@@ -806,7 +863,7 @@ const highlights = [
               <div class="preview-section-header">
                 <div class="preview-label">
                   <v-icon size="16" class="mr-1">mdi-stethoscope</v-icon>
-                  Chẩn đoán
+                  {{ tr('Chẩn đoán') }}
                 </div>
                 <v-btn
                   size="x-small"
@@ -821,7 +878,7 @@ const highlights = [
                         : "mdi-content-copy"
                     }}
                   </v-icon>
-                  {{ copiedField === "diagnosis" ? "Đã copy!" : "Copy" }}
+                  {{ copiedField === "diagnosis" ? tr('Đã copy!') : "Copy" }}
                 </v-btn>
               </div>
               <div class="preview-content">
@@ -834,7 +891,7 @@ const highlights = [
               <div class="preview-section-header">
                 <div class="preview-label">
                   <v-icon size="16" class="mr-1">mdi-microscope</v-icon>
-                  Mô tả vi thể
+                  {{ tr('Mô tả vi thể') }}
                 </div>
                 <v-btn
                   size="x-small"
@@ -854,11 +911,11 @@ const highlights = [
                         : "mdi-content-copy"
                     }}
                   </v-icon>
-                  {{ copiedField === "description" ? "Đã copy!" : "Copy" }}
+                  {{ copiedField === "description" ? tr('Đã copy!') : "Copy" }}
                 </v-btn>
               </div>
               <div class="preview-content preview-description">
-                {{ previewCase.microscopic_description || "Không có mô tả" }}
+                {{ previewCase.microscopic_description || tr('Không có mô tả') }}
               </div>
             </div>
 
@@ -867,7 +924,7 @@ const highlights = [
               <div class="preview-section-header">
                 <div class="preview-label">
                   <v-icon size="16" class="mr-1">mdi-note</v-icon>
-                  Ghi chú
+                  {{ tr('Ghi chú') }}
                 </div>
                 <v-btn
                   size="x-small"
@@ -880,11 +937,11 @@ const highlights = [
                       copiedField === "note" ? "mdi-check" : "mdi-content-copy"
                     }}
                   </v-icon>
-                  {{ copiedField === "note" ? "Đã copy!" : "Copy" }}
+                  {{ copiedField === "note" ? tr('Đã copy!') : "Copy" }}
                 </v-btn>
               </div>
               <div class="preview-content preview-description">
-                {{ previewNoteError ? "Không thể tải ghi chú." : previewCase.note || "Không có ghi chú" }}
+                {{ previewNoteError ? tr('Không thể tải ghi chú.') : previewCase.note || tr('Không có ghi chú') }}
               </div>
             </div>
           </v-card-text>
@@ -907,18 +964,18 @@ const highlights = [
                   copiedField === "all" ? "mdi-check-all" : "mdi-content-copy"
                 }}
               </v-icon>
-              {{ copiedField === "all" ? "Đã copy tất cả!" : "Copy tất cả" }}
+              {{ copiedField === "all" ? tr('Đã copy tất cả!') : tr('Copy tất cả') }}
             </v-btn>
             <v-spacer />
-            <v-btn variant="text" @click="previewDialog = false">Đóng</v-btn>
+            <v-btn variant="text" @click="previewDialog = false">{{ tr('Đóng') }}</v-btn>
             <NuxtLink :to="casePath(previewCase.version_id)">
               <v-btn
                 color="primary"
                 variant="flat"
-                @click="previewDialog = false"
+                @click="rememberCase(previewCase.version_id); previewDialog = false"
               >
                 <v-icon start>mdi-arrow-right</v-icon>
-                Xem chi tiết
+                {{ tr('Xem chi tiết') }}
               </v-btn>
             </NuxtLink>
           </v-card-actions>

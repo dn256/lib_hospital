@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const { tr } = useLibraryLanguage()
+
 defineProps<{
   modelValue: boolean
   item: any | null
@@ -26,7 +28,7 @@ defineEmits<{
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div v-if="item" class="case-dialog">
-      <button class="dialog-close" type="button" title="Đóng hồ sơ" @click="$emit('update:modelValue', false)">
+      <button class="dialog-close" type="button" :title="tr('Đóng hồ sơ')" @click="$emit('update:modelValue', false)">
         <v-icon>mdi-close</v-icon>
       </button>
 
@@ -45,26 +47,26 @@ defineEmits<{
         </v-img>
         <div v-else class="media-placeholder">
           <v-icon size="52">mdi-image-off-outline</v-icon>
-          <strong>Chưa có ảnh đã xác minh</strong>
-          <span>Chỉ thêm ảnh khi có trang nguồn và chẩn đoán khớp chính xác.</span>
+          <strong>{{ tr('Chưa có ảnh đã xác minh') }}</strong>
+          <span>{{ tr('Chỉ thêm ảnh khi có trang nguồn và chẩn đoán khớp chính xác.') }}</span>
         </div>
         <div class="media-caption">
-          <span>{{ item.imageKind || 'Hình ảnh giải phẫu bệnh' }}</span>
+          <span>{{ item.imageKind || tr('Hình ảnh giải phẫu bệnh') }}</span>
           <a v-if="imageSourceUrl" :href="imageSourceUrl" target="_blank" rel="noopener noreferrer">
-            Nguồn ảnh <v-icon size="14">mdi-open-in-new</v-icon>
+            {{ tr('Nguồn ảnh') }} <v-icon size="14">mdi-open-in-new</v-icon>
           </a>
         </div>
       </section>
 
       <section class="dialog-content">
         <div class="case-heading">
-          <p>{{ chapter?.name }} · {{ item.classification?.label || 'Atlas giải phẫu bệnh' }}</p>
+          <p>{{ tr(chapter?.name || '') }} · {{ item.classification?.label || tr('Atlas giải phẫu bệnh') }}</p>
           <h1>{{ item.diagnosis }}</h1>
           <h2>{{ item.english }}</h2>
           <div class="heading-badges">
             <span v-if="item.icdo?.code">ICD-O {{ item.icdo.code }}</span>
             <span v-if="item.classification?.edition">{{ item.classification.edition }}</span>
-            <span v-if="item.custom">Hồ sơ tự thêm</span>
+            <span v-if="item.custom">{{ tr('Hồ sơ tự thêm') }}</span>
           </div>
         </div>
 
@@ -79,21 +81,21 @@ defineEmits<{
           </a>
           <button v-if="canEdit" type="button" @click="$emit('manageImage', item)">
             <v-icon size="17">mdi-image-edit-outline</v-icon>
-            Quản lý ảnh
+            {{ tr('Quản lý ảnh') }}
           </button>
           <button v-if="item.custom" type="button" class="danger-action" @click="$emit('deleteCustom', item)">
             <v-icon size="17">mdi-delete-outline</v-icon>
-            Xóa hồ sơ
+            {{ tr('Xóa hồ sơ') }}
           </button>
         </div>
 
         <article class="learning-section">
           <header>
             <span class="section-number">01</span>
-            <div><h3>Đặc điểm vi thể</h3><p>Microscopic features</p></div>
+            <div><h3>{{ tr('Đặc điểm vi thể') }}</h3><p>Microscopic features</p></div>
           </header>
           <div class="bilingual-grid">
-            <div><small>TIẾNG VIỆT</small><ul><li v-for="line in item.micro || []" :key="line">{{ line }}</li></ul></div>
+            <div><small>{{ tr('TIẾNG VIỆT') }}</small><ul><li v-for="line in item.micro || []" :key="line">{{ line }}</li></ul></div>
             <div><small>ENGLISH</small><ul><li v-for="line in item.learningEn?.micro || []" :key="line">{{ line }}</li></ul></div>
           </div>
         </article>
@@ -101,10 +103,10 @@ defineEmits<{
         <article class="learning-section">
           <header>
             <span class="section-number">02</span>
-            <div><h3>Gợi ý báo cáo</h3><p>Reporting checklist</p></div>
+            <div><h3>{{ tr('Gợi ý báo cáo') }}</h3><p>Reporting checklist</p></div>
           </header>
           <div class="bilingual-grid">
-            <div><small>TIẾNG VIỆT</small><ul><li v-for="line in item.report || []" :key="line">{{ line }}</li></ul></div>
+            <div><small>{{ tr('TIẾNG VIỆT') }}</small><ul><li v-for="line in item.report || []" :key="line">{{ line }}</li></ul></div>
             <div><small>ENGLISH</small><ul><li v-for="line in item.learningEn?.report || []" :key="line">{{ line }}</li></ul></div>
           </div>
         </article>
@@ -112,28 +114,28 @@ defineEmits<{
         <div class="memory-grid">
           <article class="memory-panel">
             <v-icon>mdi-lightbulb-on-outline</v-icon>
-            <div><small>ĐIỂM GHI NHỚ / MEMORY POINT</small><strong>{{ item.memory }}</strong><p>{{ item.learningEn?.memory }}</p></div>
+            <div><small>{{ tr('ĐIỂM GHI NHỚ / MEMORY POINT') }}</small><strong>{{ item.memory }}</strong><p>{{ item.learningEn?.memory }}</p></div>
           </article>
           <article class="memory-panel pitfall">
             <v-icon>mdi-alert-outline</v-icon>
-            <div><small>BẪY CHẨN ĐOÁN / PITFALL</small><strong>{{ item.pitfall }}</strong><p>{{ item.learningEn?.pitfall }}</p></div>
+            <div><small>{{ tr('BẪY CHẨN ĐOÁN / PITFALL') }}</small><strong>{{ item.pitfall }}</strong><p>{{ item.learningEn?.pitfall }}</p></div>
           </article>
         </div>
 
         <article class="marker-panel">
-          <header><v-icon>mdi-test-tube</v-icon><h3>HMMD / IHC và xét nghiệm hỗ trợ</h3></header>
+          <header><v-icon>mdi-test-tube</v-icon><h3>{{ tr('HMMD / IHC và xét nghiệm hỗ trợ') }}</h3></header>
           <div><span v-for="marker in item.markers || []" :key="marker">{{ marker }}</span></div>
         </article>
 
         <article v-if="item.systems?.length" class="classification-panel">
-          <h3>Hệ thống phân loại liên quan</h3>
+          <h3>{{ tr('Hệ thống phân loại liên quan') }}</h3>
           <a v-for="system in item.systems" :key="system.label" :href="system.url" target="_blank" rel="noopener noreferrer">
             <strong>{{ system.label }}</strong><span>{{ system.note }}</span><v-icon size="15">mdi-open-in-new</v-icon>
           </a>
         </article>
 
         <p class="medical-disclaimer">
-          Hồ sơ phục vụ học tập và đối chiếu. Kết luận chẩn đoán phải dựa trên toàn bộ bệnh phẩm, dữ liệu lâm sàng và tiêu chuẩn hiện hành.
+          {{ tr('Hồ sơ phục vụ học tập và đối chiếu. Kết luận chẩn đoán phải dựa trên toàn bộ bệnh phẩm, dữ liệu lâm sàng và tiêu chuẩn hiện hành.') }}
         </p>
       </section>
     </div>
@@ -234,8 +236,8 @@ defineEmits<{
 
 .case-heading > p {
   margin: 0 0 9px;
-  color: #19786f;
-  font-size: 0.72rem;
+  color: #18746b;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -249,7 +251,7 @@ defineEmits<{
 
 .case-heading h2 {
   margin: 8px 0 0;
-  color: #5d7481;
+  color: #546875;
   font: 500 1rem/1.45 var(--font-body);
   letter-spacing: 0;
 }
@@ -271,7 +273,7 @@ defineEmits<{
   background: #edf4f6;
   border: 1px solid #cbdde2;
   border-radius: 3px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -326,7 +328,7 @@ defineEmits<{
   color: #fff;
   background: #1d7180;
   border-radius: 4px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -340,8 +342,8 @@ defineEmits<{
 
 .learning-section header p {
   margin: 2px 0 0;
-  color: #6b7e88;
-  font-size: 0.7rem;
+  color: #5a6a73;
+  font-size: 0.75rem;
 }
 
 .bilingual-grid {
@@ -361,8 +363,8 @@ defineEmits<{
 
 .bilingual-grid small,
 .memory-panel small {
-  color: #16877e;
-  font-size: 0.64rem;
+  color: #11726a;
+  font-size: 0.75rem;
   font-weight: 900;
 }
 
@@ -412,7 +414,7 @@ defineEmits<{
 
 .memory-panel p {
   margin-bottom: 0;
-  color: #667781;
+  color: #596771;
 }
 
 .marker-panel,
@@ -443,7 +445,7 @@ defineEmits<{
   background: #eaf5f6;
   border: 1px solid #bfdae0;
   border-radius: 3px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -461,18 +463,18 @@ defineEmits<{
 }
 
 .classification-panel a span {
-  color: #647984;
-  font-size: 0.74rem;
+  color: #586974;
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
 .medical-disclaimer {
   margin: 20px 0 0;
   padding: 12px;
-  color: #667983;
+  color: #596973;
   background: #eef3f5;
   border-left: 3px solid #7d929c;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
