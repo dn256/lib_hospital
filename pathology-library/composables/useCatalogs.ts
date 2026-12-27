@@ -8,18 +8,35 @@ export const useCatalogs = () => {
     const diagnoses = useState<any[]>('diagnoses', () => [])
     const tags = useState<any[]>('tags', () => [])
 
+    // Supabase returns at most 1000 rows per request, so read every page.
+    const fetchAll = async (table: string, columns: string) => {
+        const pageSize = 1000
+        const page = (from: number, options?: { count: 'exact' }) => supabase
+            .from(table)
+            .select(columns, options)
+            .order('id')
+            .range(from, from + pageSize - 1)
+
+        const first = await page(0, { count: 'exact' })
+        if (first.error) throw first.error
+        const starts: number[] = []
+        for (let from = pageSize; from < (first.count ?? 0); from += pageSize) starts.push(from)
+        const rest = await Promise.all(starts.map(from => page(from)))
+        return [first, ...rest].flatMap((result) => {
+            if (result.error) throw result.error
+            return result.data ?? []
+        })
+    }
+
     const loadAll = async () => {
         const [o, d, t] = await Promise.all([
-            supabase.from('organs').select('id,name,parent_id').order('id'),
-            supabase.from('diagnoses').select('id,name,parent_id,icdo_code').order('id'),
-            supabase.from('tags').select('id,name').order('id')
+            fetchAll('organs', 'id,name,parent_id'),
+            fetchAll('diagnoses', 'id,name,parent_id,icdo_code'),
+            fetchAll('tags', 'id,name')
         ])
-        if (o.error) throw o.error
-        if (d.error) throw d.error
-        if (t.error) throw t.error
-        organs.value = o.data ?? []
-        diagnoses.value = d.data ?? []
-        tags.value = t.data ?? []
+        organs.value = o
+        diagnoses.value = d
+        tags.value = t
     }
 
     const addDiagnosis = async (name: string) => {

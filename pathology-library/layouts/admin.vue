@@ -57,7 +57,7 @@ const isActiveRoute = (path: string) => {
         <!-- Sidebar -->
         <aside class="admin-sidebar">
             <div class="sidebar-header">
-                <NuxtLink to="/" class="logo-link">
+                <NuxtLink to="/" class="logo-link" aria-label="Về trang chủ PathologyLib">
                     <div class="logo-icon">
                         <v-icon color="white" size="20">mdi-microscope</v-icon>
                     </div>
@@ -70,14 +70,14 @@ const isActiveRoute = (path: string) => {
 
             <nav class="sidebar-nav">
                 <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" class="nav-item"
-                    :class="{ active: isActiveRoute(item.to) }">
+                    :class="{ active: isActiveRoute(item.to) }" :aria-label="item.title" :title="item.title">
                     <v-icon size="20" class="nav-icon">{{ item.icon }}</v-icon>
                     <span class="nav-text">{{ item.title }}</span>
                 </NuxtLink>
             </nav>
 
             <div class="sidebar-footer">
-                <NuxtLink to="/" class="nav-item">
+                <NuxtLink to="/" class="nav-item" aria-label="Về trang chủ" title="Về trang chủ">
                     <v-icon size="20" class="nav-icon">mdi-home</v-icon>
                     <span class="nav-text">Về trang chủ</span>
                 </NuxtLink>
@@ -224,6 +224,7 @@ const isActiveRoute = (path: string) => {
 /* Main Content */
 .admin-main {
     flex: 1;
+    min-width: 0;
     margin-left: 260px;
     display: flex;
     flex-direction: column;
@@ -296,6 +297,28 @@ const isActiveRoute = (path: string) => {
 
     .admin-main {
         margin-left: 70px;
+    }
+}
+
+@media (max-width: 640px) {
+    .admin-sidebar {
+        width: 56px;
+    }
+
+    .sidebar-header {
+        padding: 1rem 0.5rem;
+    }
+
+    .admin-main {
+        margin-left: 56px;
+    }
+
+    .admin-header {
+        padding: 0.75rem 1rem;
+    }
+
+    .admin-content {
+        padding: 1rem;
     }
 }
 </style>

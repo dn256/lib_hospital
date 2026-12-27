@@ -33,6 +33,7 @@ export default defineNuxtConfig({
     '/icdo': { ssr: false },
     '/cases/**': { ssr: false },
     '/admin/**': { ssr: false },
+    '/reviewer/**': { ssr: false },
   },
 
   typescript: {
@@ -57,6 +58,7 @@ export default defineNuxtConfig({
 
   app: {
     head: {
+      htmlAttrs: { lang: 'vi' },
       title: 'Thư viện mô bệnh học',
       meta: [
         { name: 'description', content: 'Thư viện tra cứu mô tả vi thể các bệnh lý - Pathology Library' },

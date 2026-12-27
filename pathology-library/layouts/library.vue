@@ -107,11 +107,13 @@ const handleLogout = async () => {
         <v-btn
           v-if="canAccessAdmin"
           to="/admin"
+          class="admin-button"
           icon="mdi-shield-crown"
           variant="text"
           color="warning"
           size="small"
           title="Quản trị thư viện"
+          aria-label="Quản trị thư viện"
         />
         <v-menu>
           <template #activator="{ props }">
@@ -212,7 +214,7 @@ const handleLogout = async () => {
   min-height: 68px;
   padding: 0 28px;
   display: grid;
-  grid-template-columns: minmax(210px, 1fr) auto minmax(210px, 1fr);
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 24px;
   background: #102f43;
@@ -263,6 +265,7 @@ const handleLogout = async () => {
 .desktop-nav {
   display: flex;
   align-items: stretch;
+  justify-content: center;
   height: 68px;
 }
 
@@ -277,6 +280,7 @@ const handleLogout = async () => {
   color: #c6d4dc;
   font-size: 0.86rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .header-link::after {
@@ -359,9 +363,40 @@ const handleLogout = async () => {
   font-size: 0.78rem;
 }
 
+/* The full navigation needs about 1800px, so most laptops get a compact version. */
+@media (min-width: 1321px) and (max-width: 1840px) {
+  .library-header {
+    padding: 0 20px;
+    gap: 14px;
+  }
+
+  .header-link {
+    min-width: 0;
+    padding: 0 9px;
+    font-size: 0.8rem;
+  }
+
+  .header-link::after {
+    right: 9px;
+    left: 9px;
+  }
+
+  .header-link .v-icon,
+  .account-name,
+  .create-case-label {
+    display: none;
+  }
+
+  .create-case-button {
+    min-width: 36px;
+    width: 36px;
+    padding: 0;
+  }
+}
+
 @media (max-width: 1320px) {
   .library-header {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto 1fr;
   }
 
   .desktop-nav {
@@ -426,6 +461,18 @@ const handleLogout = async () => {
   .library-header {
     min-height: 62px;
     padding: 0 14px;
+    gap: 8px;
+  }
+
+  /* Both links are also in the account menu. */
+  .create-case-button,
+  .admin-button {
+    display: none;
+  }
+
+  .account-button {
+    min-width: 0;
+    padding: 0 6px;
   }
 
   .brand-copy small,

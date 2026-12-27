@@ -158,7 +158,7 @@ const quickActions = [
                                         </span>
                                     </div>
                                 </div>
-                                <NuxtLink :to="`/cases/${c.version_id}`" class="case-action">
+                                <NuxtLink :to="`/cases/${c.version_id}`" class="case-action" aria-label="Mở case">
                                     <v-icon size="18">mdi-pencil</v-icon>
                                 </NuxtLink>
                             </div>

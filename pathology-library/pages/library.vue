@@ -10,20 +10,26 @@ const { vietnameseFilter } = useVietnameseFilter();
 
 const route = useRoute();
 const embedded = computed(() => route.query.embed === "1");
-const { search, count } = useCases();
+const { search, count, latestPublished } = useCases();
 const { organs, diagnoses, tags, loadAll } = useCatalogs();
 const supabase = useSupabaseClient();
 
 // Search state
 const keyword = ref("");
-const selectedOrgan = ref<number | null>(null);
+const selectedOrgans = ref<number[]>([]);
 const selectedDiagnosis = ref<number | null>(null);
 const selectedTag = ref<number | null>(null);
 const rows = ref<any[]>([]);
 const loading = ref(false);
 const showResults = ref(false);
+const loadingMore = ref(false);
+const hasMore = ref(false);
+const loadMoreError = ref(false);
+const browseAll = ref(false);
 const searchError = ref(false);
 const catalogError = ref(false);
+const pageSize = 50;
+let nextOffset = 0;
 let searchRequest = 0;
 
 const stats = ref({
@@ -41,9 +47,13 @@ onMounted(async () => {
     loadAll().then(() => {
       stats.value.totalOrgans = organs.value.length;
       stats.value.totalDiagnoses = diagnoses.value.length;
+      return loadCategoryCounts();
     }).catch(() => { catalogError.value = true; }),
     count({ status: ["published"] }).then(result => {
       stats.value.totalCases = result;
+    }).catch(() => { catalogError.value = true; }),
+    latestPublished(4).then(result => {
+      latestCases.value = result;
     }).catch(() => { catalogError.value = true; }),
   ]);
 });
@@ -53,11 +63,46 @@ onUnmounted(() => {
   searchRequest++;
 });
 
+const hasCriteria = computed(() =>
+  browseAll.value ||
+  !!keyword.value?.trim() ||
+  selectedOrgans.value.length > 0 ||
+  !!selectedDiagnosis.value ||
+  !!selectedTag.value,
+);
+
+const fetchPage = async (offset: number) => await search({
+  keyword: keyword.value?.trim() ?? "",
+  organIds: selectedOrgans.value.length ? selectedOrgans.value : undefined,
+  diagnosisIds: selectedDiagnosis.value ? [selectedDiagnosis.value] : undefined,
+  tagIds: selectedTag.value ? [selectedTag.value] : undefined,
+  status: ["published"],
+  limit: pageSize,
+  offset,
+}) || [];
+
+const loadMissingNames = async (results: any[]) => {
+  const missingOrganIds = [...new Set<number>(results.map((row: any) => row.organ_id).filter(Boolean))]
+    .filter(id => !organs.value.some(organ => organ.id === id));
+  const missingDiagnosisIds = [...new Set<number>(results.map((row: any) => row.diagnosis_id).filter(Boolean))]
+    .filter(id => !diagnoses.value.some(diagnosis => diagnosis.id === id));
+
+  const [organResult, diagnosisResult] = await Promise.all([
+    missingOrganIds.length ? supabase.from("organs").select("id, name").in("id", missingOrganIds) : null,
+    missingDiagnosisIds.length ? supabase.from("diagnoses").select("id, name").in("id", missingDiagnosisIds) : null,
+  ]);
+  if (organResult?.data) organs.value.push(...organResult.data.filter((item: any) => !organs.value.some(existing => existing.id === item.id)));
+  if (diagnosisResult?.data) diagnoses.value.push(...diagnosisResult.data.filter((item: any) => !diagnoses.value.some(existing => existing.id === item.id)));
+};
+
 const performSearch = async () => {
   clearTimeout(debounceTimer);
   const request = ++searchRequest;
   searchError.value = false;
-  if (!keyword.value.trim() && !selectedOrgan.value && !selectedDiagnosis.value && !selectedTag.value) {
+  loadMoreError.value = false;
+  loadingMore.value = false;
+  hasMore.value = false;
+  if (!hasCriteria.value) {
     rows.value = [];
     showResults.value = false;
     loading.value = false;
@@ -67,36 +112,40 @@ const performSearch = async () => {
   loading.value = true;
   showResults.value = true;
   try {
-    const results = await search({
-      keyword: keyword.value.trim(),
-      organIds: selectedOrgan.value ? [selectedOrgan.value] : undefined,
-      diagnosisIds: selectedDiagnosis.value ? [selectedDiagnosis.value] : undefined,
-      tagIds: selectedTag.value ? [selectedTag.value] : undefined,
-      status: ["published"],
-      limit: 50,
-      offset: 0,
-    }) || [];
+    const results = await fetchPage(0);
     if (request !== searchRequest) return;
-
-    const missingOrganIds = [...new Set<number>(results.map((row: any) => row.organ_id).filter(Boolean))]
-      .filter(id => !organs.value.some(organ => organ.id === id));
-    const missingDiagnosisIds = [...new Set<number>(results.map((row: any) => row.diagnosis_id).filter(Boolean))]
-      .filter(id => !diagnoses.value.some(diagnosis => diagnosis.id === id));
-
-    const [organResult, diagnosisResult] = await Promise.all([
-      missingOrganIds.length ? supabase.from("organs").select("id, name").in("id", missingOrganIds) : null,
-      missingDiagnosisIds.length ? supabase.from("diagnoses").select("id, name").in("id", missingDiagnosisIds) : null,
-    ]);
+    await loadMissingNames(results);
     if (request !== searchRequest) return;
-    if (organResult?.data) organs.value.push(...organResult.data.filter((item: any) => !organs.value.some(existing => existing.id === item.id)));
-    if (diagnosisResult?.data) diagnoses.value.push(...diagnosisResult.data.filter((item: any) => !diagnoses.value.some(existing => existing.id === item.id)));
     rows.value = results;
+    nextOffset = results.length;
+    hasMore.value = results.length === pageSize;
   } catch {
     if (request !== searchRequest) return;
     rows.value = [];
     searchError.value = true;
   } finally {
     if (request === searchRequest) loading.value = false;
+  }
+};
+
+const loadMore = async () => {
+  if (loadingMore.value || !hasMore.value) return;
+  const request = searchRequest;
+  loadingMore.value = true;
+  loadMoreError.value = false;
+  try {
+    const results = await fetchPage(nextOffset);
+    if (request !== searchRequest) return;
+    await loadMissingNames(results);
+    if (request !== searchRequest) return;
+    const known = new Set(rows.value.map(row => row.version_id));
+    rows.value.push(...results.filter((row: any) => !known.has(row.version_id)));
+    nextOffset += results.length;
+    hasMore.value = results.length === pageSize;
+  } catch {
+    if (request === searchRequest) loadMoreError.value = true;
+  } finally {
+    if (request === searchRequest) loadingMore.value = false;
   }
 };
 
@@ -111,13 +160,36 @@ const scrollToResults = () => {
 
 const handleQuickSearch = async () => {
   await performSearch();
-  scrollToResults();
+  if (showResults.value) scrollToResults();
 };
 
-watch([keyword, selectedOrgan, selectedDiagnosis, selectedTag], () => {
+const searchFor = async (term: string) => {
+  clearFilters();
+  keyword.value = term;
+  await nextTick();
+  await handleQuickSearch();
+};
+
+const showAllCases = async () => {
+  clearFilters();
+  browseAll.value = true;
+  await nextTick();
+  await handleQuickSearch();
+};
+
+const showCategory = async (index: number) => {
+  const ids = categoryOrganIds(featuredCategories[index]!.organs);
+  if (!ids.length) return;
+  clearFilters();
+  selectedOrgans.value = ids;
+  await nextTick();
+  await handleQuickSearch();
+};
+
+watch([keyword, selectedOrgans, selectedDiagnosis, selectedTag], () => {
   clearTimeout(debounceTimer);
   searchRequest++;
-  if (!keyword.value.trim() && !selectedOrgan.value && !selectedDiagnosis.value && !selectedTag.value) {
+  if (!hasCriteria.value) {
     void performSearch();
     return;
   }
@@ -129,20 +201,21 @@ watch([keyword, selectedOrgan, selectedDiagnosis, selectedTag], () => {
 
 const clearFilters = () => {
   keyword.value = "";
-  selectedOrgan.value = null;
+  browseAll.value = false;
+  selectedOrgans.value = [];
   selectedDiagnosis.value = null;
   selectedTag.value = null;
+  searchRequest++;
   rows.value = [];
+  hasMore.value = false;
+  loading.value = false;
   showResults.value = false;
 };
 
-const hasActiveFilters = computed(() => {
-  return (
-    keyword.value ||
-    selectedOrgan.value ||
-    selectedDiagnosis.value ||
-    selectedTag.value
-  );
+const resultCountLabel = computed(() => {
+  if (loading.value) return "Đang tìm…";
+  if (searchError.value) return "Lỗi tải";
+  return hasMore.value ? `Đang hiện ${rows.value.length} ca, còn nữa` : `${rows.value.length} kết quả`;
 });
 
 const getOrganName = (rowOrId: any) => {
@@ -216,75 +289,70 @@ const copyText = async (text: string, field: string) => {
   }
 };
 
-// Featured categories with rich data
+// Each card groups organs by their name in the organs catalog.
 const featuredCategories = [
   {
     icon: "mdi-heart-pulse",
     title: "Tim mạch",
     description: "Bệnh lý tim và mạch máu",
-    count: 45,
+    organs: ["Tim"],
     color: "#e74c3c",
   },
   {
     icon: "mdi-lungs",
     title: "Hô hấp",
     description: "Phổi và đường hô hấp",
-    count: 38,
+    organs: ["Phế quản - Phổi"],
     color: "#3498db",
   },
   {
     icon: "mdi-stomach",
     title: "Tiêu hóa",
     description: "Dạ dày, ruột, gan, mật",
-    count: 67,
+    organs: ["Thực quản", "Dạ dày", "Đại tràng", "Tiêu hoá chung", "Gan - Mật", "Tuyến tuỵ"],
     color: "#27ae60",
   },
   {
     icon: "mdi-brain",
     title: "Thần kinh",
     description: "Não và hệ thần kinh",
-    count: 29,
+    organs: ["Thần kinh trung ương"],
     color: "#9b59b6",
   },
   {
     icon: "mdi-bone",
     title: "Cơ xương khớp",
     description: "Xương, khớp và cơ",
-    count: 52,
+    organs: ["Xương", "Sụn", "Mô mềm"],
     color: "#f39c12",
   },
   {
     icon: "mdi-water",
     title: "Tiết niệu",
     description: "Thận và đường tiết niệu",
-    count: 41,
+    organs: ["Thận - Niệu quản", "Sinh thiết thận", "Bàng quang"],
     color: "#1abc9c",
   },
 ];
 
-// Recent/Featured specimens
-const featuredSpecimens = [
-  {
-    id: "SP001",
-    title: "Carcinoma tế bào vảy phổi",
-    organ: "Phổi",
-    views: 1250,
-  },
-  {
-    id: "SP002",
-    title: "Adenocarcinoma đại tràng",
-    organ: "Đại tràng",
-    views: 980,
-  },
-  { id: "SP003", title: "Viêm gan virus B mạn", organ: "Gan", views: 856 },
-  { id: "SP004", title: "U lympho Hodgkin", organ: "Hạch", views: 723 },
-];
+const categoryOrganIds = (names: string[]) =>
+  organs.value.filter(organ => names.includes(organ.name)).map(organ => organ.id as number);
 
-// Quick stats for trust
-const trustIndicators = [
-  { icon: "mdi-shield-check", label: "Được chuyên gia kiểm duyệt" },
-  { icon: "mdi-update", label: "Cập nhật hàng tuần" },
-  { icon: "mdi-account-group", label: "5000+ người dùng" },
+const categoryCounts = ref<(number | null)[]>(featuredCategories.map(() => null));
+const loadCategoryCounts = async () => {
+  categoryCounts.value = await Promise.all(featuredCategories.map((category) => {
+    const organIds = categoryOrganIds(category.organs);
+    return organIds.length ? count({ status: ["published"], organIds }) : null;
+  }));
+};
+
+const latestCases = ref<any[]>([]);
+const popularSearches = ["Ung thư phổi", "Viêm gan", "U lympho"];
+
+const highlights = [
+  { icon: "mdi-magnify", label: "Tìm được cả khi gõ không dấu" },
+  { icon: "mdi-filter-variant", label: "Lọc theo cơ quan, chẩn đoán" },
+  { icon: "mdi-school-outline", label: "Dùng cho học tập" },
 ];
 </script>
 
@@ -308,7 +376,7 @@ const trustIndicators = [
               <div class="trust-badges mb-6 animate-fade-in">
                 <div
                   class="trust-badge"
-                  v-for="(t, i) in trustIndicators"
+                  v-for="(t, i) in highlights"
                   :key="i"
                 >
                   <v-icon size="14" color="accent" class="mr-1">{{
@@ -360,25 +428,14 @@ const trustIndicators = [
                 <div class="popular-searches mt-4">
                   <span class="label">Phổ biến:</span>
                   <v-chip
+                    v-for="popular in popularSearches"
+                    :key="popular"
                     size="small"
                     variant="tonal"
                     color="white"
                     class="mx-1"
-                    >Ung thư phổi</v-chip
-                  >
-                  <v-chip
-                    size="small"
-                    variant="tonal"
-                    color="white"
-                    class="mx-1"
-                    >Viêm gan</v-chip
-                  >
-                  <v-chip
-                    size="small"
-                    variant="tonal"
-                    color="white"
-                    class="mx-1"
-                    >U lympho</v-chip
+                    @click="searchFor(popular)"
+                    >{{ popular }}</v-chip
                   >
                 </div>
               </div>
@@ -405,9 +462,11 @@ const trustIndicators = [
             <!-- Right: Featured Cards -->
             <v-col cols="12" lg="6" class="hero-visual d-none d-lg-block">
               <div class="featured-grid">
-                <div
-                  v-for="(specimen, idx) in featuredSpecimens"
-                  :key="specimen.id"
+                <p v-if="latestCases.length" class="latest-heading">Ca mới cập nhật</p>
+                <NuxtLink
+                  v-for="(latest, idx) in latestCases"
+                  :key="latest.id"
+                  :to="`/cases/${latest.id}`"
                   class="specimen-card animate-pop"
                   :style="{ animationDelay: `${0.3 + idx * 0.1}s` }"
                 >
@@ -415,19 +474,19 @@ const trustIndicators = [
                     <v-icon color="white">mdi-flask</v-icon>
                   </div>
                   <div class="specimen-info">
-                    <div class="specimen-title">{{ specimen.title }}</div>
+                    <div class="specimen-title">{{ latest.diagnosis?.name || "Chưa có chẩn đoán" }}</div>
                     <div class="specimen-meta">
                       <v-icon size="12">mdi-folder</v-icon>
-                      {{ specimen.organ }}
+                      {{ latest.organ?.name || "Chưa rõ cơ quan" }}
                       <span class="dot">•</span>
-                      <v-icon size="12">mdi-eye</v-icon>
-                      {{ specimen.views }}
+                      <v-icon size="12">mdi-calendar</v-icon>
+                      {{ new Date(latest.updated_at).toLocaleDateString("vi-VN") }}
                     </div>
                   </div>
                   <v-icon size="20" color="white" class="arrow-icon"
                     >mdi-chevron-right</v-icon
                   >
-                </div>
+                </NuxtLink>
               </div>
             </v-col>
           </v-row>
@@ -449,6 +508,7 @@ const trustIndicators = [
               color="primary"
               append-icon="mdi-arrow-right"
               class="d-none d-sm-flex"
+              @click="showAllCases"
             >
               Xem tất cả
             </v-btn>
@@ -464,6 +524,11 @@ const trustIndicators = [
             >
               <div
                 class="category-card"
+                role="button"
+                tabindex="0"
+                @click="showCategory(index)"
+                @keydown.enter="showCategory(index)"
+                @keydown.space.prevent="showCategory(index)"
                 :class="{ active: activeCategory === index }"
                 @mouseenter="activeCategory = index"
                 @mouseleave="activeCategory = null"
@@ -472,7 +537,7 @@ const trustIndicators = [
                   <v-icon color="white" size="28">{{ cat.icon }}</v-icon>
                 </div>
                 <div class="category-name">{{ cat.title }}</div>
-                <div class="category-count">{{ cat.count }} mẫu</div>
+                <div class="category-count">{{ categoryCounts[index] ?? "—" }} mẫu</div>
                 <div class="category-arrow">
                   <v-icon size="20">mdi-arrow-right</v-icon>
                 </div>
@@ -515,7 +580,10 @@ const trustIndicators = [
                 </v-col>
                 <v-col cols="12" sm="6" md="3">
                   <v-autocomplete
-                    v-model="selectedOrgan"
+                    v-model="selectedOrgans"
+                    multiple
+                    chips
+                    closable-chips
                     :items="organs"
                     item-title="name"
                     item-value="id"
@@ -558,7 +626,7 @@ const trustIndicators = [
                 </v-col>
               </v-row>
 
-              <div v-if="hasActiveFilters" class="mt-4 d-flex align-center">
+              <div v-if="hasCriteria" class="mt-4 d-flex align-center">
                 <v-chip
                   color="error"
                   variant="tonal"
@@ -574,7 +642,7 @@ const trustIndicators = [
                   size="small"
                   class="ml-2"
                 >
-                  {{ loading ? "Đang tìm…" : searchError ? "Lỗi tải" : `${rows.length} kết quả` }}
+                  {{ resultCountLabel }}
                 </v-chip>
               </div>
             </v-card-text>
@@ -643,6 +711,15 @@ const trustIndicators = [
               </v-card>
             </v-col>
           </v-row>
+
+          <div v-if="!loading && hasMore" class="text-center mt-8">
+            <v-alert v-if="loadMoreError" type="error" variant="tonal" role="alert" class="mb-4 text-left">
+              Không tải thêm được kết quả. Vui lòng thử lại.
+            </v-alert>
+            <v-btn color="accent" size="large" rounded="pill" :loading="loadingMore" @click="loadMore">
+              Xem thêm ca
+            </v-btn>
+          </div>
 
           <div
             v-if="!loading && !searchError && rows.length === 0"
@@ -812,51 +889,6 @@ const trustIndicators = [
           </v-card-actions>
         </v-card>
       </v-dialog>
-
-      <!-- CTA Section -->
-      <section class="cta-section">
-        <v-container>
-          <v-card class="cta-card" elevation="0">
-            <v-row align="center" no-gutters>
-              <v-col cols="12" md="8" class="pa-8 pa-md-12">
-                <div class="cta-badge mb-4">
-                  <v-icon size="16" class="mr-2">mdi-star</v-icon>
-                  Dành cho chuyên gia Y tế
-                </div>
-                <h2 class="cta-title">Đăng ký để truy cập đầy đủ</h2>
-                <p class="cta-description">
-                  Nhận quyền truy cập không giới hạn vào tất cả mẫu bệnh phẩm,
-                  công cụ so sánh tiên tiến và cập nhật hàng tuần.
-                </p>
-                <div class="cta-actions">
-                  <v-btn
-                    color="white"
-                    variant="flat"
-                    rounded="pill"
-                    size="large"
-                    class="mr-3"
-                  >
-                    <v-icon start>mdi-account-plus</v-icon>
-                    Đăng ký miễn phí
-                  </v-btn>
-                  <v-btn
-                    color="white"
-                    variant="outlined"
-                    rounded="pill"
-                    size="large"
-                  >
-                    Tìm hiểu thêm
-                  </v-btn>
-                </div>
-              </v-col>
-              <v-col cols="12" md="4" class="cta-visual d-none d-md-flex">
-                <v-icon size="200" class="cta-icon">mdi-microscope</v-icon>
-              </v-col>
-            </v-row>
-          </v-card>
-        </v-container>
-      </section>
-
     </div>
   </div>
 </template>
@@ -1034,6 +1066,13 @@ const trustIndicators = [
   flex-direction: column;
   gap: 16px;
   padding-left: 40px;
+}
+
+.latest-heading {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .specimen-card {
@@ -1238,55 +1277,6 @@ const trustIndicators = [
   font-size: 0.9rem;
   color: #475569;
   line-height: 1.6;
-}
-
-/* ===========================
-   CTA SECTION
-   =========================== */
-.cta-section {
-  padding: 60px 0 80px;
-}
-
-.cta-card {
-  background: linear-gradient(135deg, #1a365d, #2d4a3e);
-  border-radius: 24px !important;
-  overflow: hidden;
-}
-
-.cta-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 16px;
-  background: rgba(201, 162, 39, 0.2);
-  border-radius: 50px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #c9a227;
-}
-
-.cta-title {
-  font-family: "Crimson Pro", serif;
-  font-size: 2rem;
-  font-weight: 600;
-  color: white;
-  margin-bottom: 16px;
-}
-
-.cta-description {
-  font-size: 1rem;
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 1.7;
-  margin-bottom: 24px;
-  max-width: 450px;
-}
-
-.cta-visual {
-  justify-content: center;
-  align-items: center;
-}
-
-.cta-icon {
-  color: rgba(255, 255, 255, 0.1);
 }
 
 /* ===========================
