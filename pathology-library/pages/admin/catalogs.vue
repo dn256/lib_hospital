@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
-import { useCatalogs } from '~/composables/useCatalogs'
+import { isSameCatalogName, useCatalogs } from '~/composables/useCatalogs'
 import { useSupabaseClient } from '~/composables/useSupabaseClient'
 import { usePermissions } from '~/composables/usePermissions'
 
@@ -11,7 +11,8 @@ definePageMeta({
 
 const supabase = useSupabaseClient()
 const { organs, diagnoses, tags, loadAll } = useCatalogs()
-const { isEditor, canManageCatalogs } = usePermissions()
+const { isAdmin, canManageCatalogs } = usePermissions()
+const { matchesText, vietnameseFilter } = useVietnameseFilter()
 
 // Active tab
 const activeTab = ref('organs')
@@ -36,14 +37,23 @@ const saving = ref(false)
 const tabItems = [
     { value: 'organs', label: 'Cơ quan', icon: 'mdi-human' },
     { value: 'diagnoses', label: 'Chẩn đoán', icon: 'mdi-bacteria' },
-    { value: 'tags', label: 'Tags', icon: 'mdi-tag-multiple' },
+    { value: 'tags', label: 'Thẻ', icon: 'mdi-tag-multiple' },
 ]
 
-onMounted(async () => {
+const loadError = ref(false)
+const refresh = async () => {
     loading.value = true
-    await loadAll()
-    loading.value = false
-})
+    loadError.value = false
+    try {
+        await loadAll()
+    } catch (e) {
+        console.error('Error loading catalogs:', e)
+        loadError.value = true
+    } finally {
+        loading.value = false
+    }
+}
+onMounted(refresh)
 
 const currentItems = computed(() => {
     switch (activeTab.value) {
@@ -57,12 +67,10 @@ const currentItems = computed(() => {
 const searchKeyword = ref('')
 
 const filteredItems = computed(() => {
-    if (!searchKeyword.value) return currentItems.value
-    const kw = searchKeyword.value.toLowerCase()
+    const keyword = searchKeyword.value
+    if (!keyword?.trim()) return currentItems.value
     return currentItems.value.filter((item: any) =>
-        String(item.id).includes(kw) ||
-        item.name?.toLowerCase().includes(kw) ||
-        item.icdo_code?.toLowerCase().includes(kw)
+        matchesText([item.id, item.name, item.icdo_code], keyword)
     )
 })
 
@@ -115,20 +123,30 @@ const openEditDialog = (item: any) => {
     dialog.value = true
 }
 
+// The database skips rows that the account may not change and reports no error.
+const notChanged = 'Không có gì thay đổi. Mục này không còn tồn tại hoặc bạn không có quyền.'
+
 // Save item
 const saveItem = async () => {
-    if (!form.value.name.trim()) return
+    const name = form.value.name.trim()
+    if (!name) return
+
+    const nameChanged = !isEditing.value || !isSameCatalogName(editingItem.value.name, name)
+    const duplicate = nameChanged && currentItems.value.find((item: any) =>
+        item.id !== editingItem.value?.id && isSameCatalogName(item.name, name)
+    )
+    if (duplicate && !confirm(`Đã có mục "${duplicate.name}" (ID ${duplicate.id}). Vẫn lưu thêm một mục trùng tên?`)) return
 
     saving.value = true
     try {
-        const data: any = { name: form.value.name.trim() }
+        const data: any = { name }
 
-        // Add optional fields based on table
+        // Send empty fields as null so that clearing one also clears it in the database.
         if (activeTab.value === 'organs' || activeTab.value === 'diagnoses') {
-            if (form.value.parent_id) data.parent_id = form.value.parent_id
+            data.parent_id = form.value.parent_id || null
         }
-        if (activeTab.value === 'diagnoses' && form.value.icdo_code) {
-            data.icdo_code = form.value.icdo_code
+        if (activeTab.value === 'diagnoses') {
+            data.icdo_code = form.value.icdo_code?.trim() || null
         }
         if (activeTab.value === 'organs') {
             data.is_active = form.value.is_active
@@ -136,11 +154,13 @@ const saveItem = async () => {
 
         if (isEditing.value) {
             // Update
-            const { error } = await supabase
+            const { data: updated, error } = await supabase
                 .from(tableName.value)
                 .update(data)
                 .eq('id', editingItem.value.id)
+                .select('id')
             if (error) throw error
+            if (!updated?.length) throw new Error(notChanged)
         } else {
             // Insert
             const { error } = await supabase
@@ -154,7 +174,7 @@ const saveItem = async () => {
         dialog.value = false
     } catch (e: any) {
         console.error('Error saving:', e)
-        alert(e.message || 'Lỗi khi lưu')
+        alert(e.code === '23505' ? `Đã có mục tên "${name}".` : e.message || 'Lỗi khi lưu')
     } finally {
         saving.value = false
     }
@@ -165,15 +185,19 @@ const deleteItem = async (item: any) => {
     if (!confirm(`Bạn có chắc muốn xóa "${item.name}"?`)) return
 
     try {
-        const { error } = await supabase
+        const { data: deleted, error } = await supabase
             .from(tableName.value)
             .delete()
             .eq('id', item.id)
+            .select('id')
         if (error) throw error
+        if (!deleted?.length) throw new Error(notChanged)
         await loadAll()
     } catch (e: any) {
         console.error('Error deleting:', e)
-        alert(e.message || 'Lỗi khi xóa')
+        alert(e.code === '23503'
+            ? `Không xóa được "${item.name}" vì đang có ca bệnh hoặc mục con sử dụng.`
+            : e.message || 'Lỗi khi xóa')
     }
 }
 
@@ -184,7 +208,7 @@ const parentOptions = computed(() => {
 })
 
 const dialogTitle = computed(() => {
-    const tabLabel = tabItems.find(t => t.value === activeTab.value)?.label || 'Item'
+    const tabLabel = tabItems.find(t => t.value === activeTab.value)?.label || 'mục'
     return isEditing.value ? `Sửa ${tabLabel}` : `Thêm ${tabLabel}`
 })
 </script>
@@ -195,7 +219,7 @@ const dialogTitle = computed(() => {
         <div class="page-header mb-6">
             <div>
                 <h2 class="page-title">Quản lý Danh mục</h2>
-                <p class="page-subtitle">Thêm, sửa, xóa các danh mục: Cơ quan, Chẩn đoán, Tags</p>
+                <p class="page-subtitle">Thêm, sửa, xóa các danh mục: Cơ quan, Chẩn đoán, Thẻ</p>
             </div>
         </div>
 
@@ -221,10 +245,14 @@ const dialogTitle = computed(() => {
                     <v-btn v-if="canManageCatalogs" color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
                         Thêm mới
                     </v-btn>
-                    <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="loadAll" :loading="loading">
+                    <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="refresh" :loading="loading">
                         Làm mới
                     </v-btn>
                 </div>
+
+                <v-alert v-if="loadError" type="error" variant="tonal" class="mb-4" role="alert">
+                    Không tải được danh mục. Bấm "Làm mới" để thử lại.
+                </v-alert>
 
                 <!-- Content -->
                 <div v-if="loading" class="text-center py-12">
@@ -236,9 +264,9 @@ const dialogTitle = computed(() => {
                         <tr>
                             <th>STT</th>
                             <th>Tên</th>
-                            <th v-if="activeTab === 'diagnoses'">ICD-O Code</th>
-                            <th v-if="activeTab !== 'tags'">Parent</th>
-                            <th v-if="activeTab === 'organs'">Active</th>
+                            <th v-if="activeTab === 'diagnoses'">Mã ICD-O</th>
+                            <th v-if="activeTab !== 'tags'">Mục cha</th>
+                            <th v-if="activeTab === 'organs'">Trạng thái</th>
                             <th class="text-right">Thao tác</th>
                         </tr>
                     </thead>
@@ -258,7 +286,7 @@ const dialogTitle = computed(() => {
                             </td>
                             <td v-if="activeTab === 'organs'">
                                 <v-chip :color="item.is_active ? 'success' : 'grey'" size="small" variant="tonal">
-                                    {{ item.is_active ? 'Active' : 'Inactive' }}
+                                    {{ item.is_active ? 'Đang dùng' : 'Đã tắt' }}
                                 </v-chip>
                             </td>
                             <td class="text-right">
@@ -267,7 +295,7 @@ const dialogTitle = computed(() => {
                                     <v-icon>mdi-pencil</v-icon>
                                     <v-tooltip activator="parent">Sửa</v-tooltip>
                                 </v-btn>
-                                <v-btn v-if="canManageCatalogs" icon variant="text" size="small" color="error" :aria-label="`Xóa ${item.name}`"
+                                <v-btn v-if="isAdmin" icon variant="text" size="small" color="error" :aria-label="`Xóa ${item.name}`"
                                     @click="deleteItem(item)">
                                     <v-icon>mdi-delete</v-icon>
                                     <v-tooltip activator="parent">Xóa</v-tooltip>
@@ -277,7 +305,7 @@ const dialogTitle = computed(() => {
                         <tr v-if="filteredItems.length === 0">
                             <td :colspan="activeTab === 'tags' ? 3 : activeTab === 'diagnoses' ? 5 : 5"
                                 class="text-center py-8 text-grey">
-                                Chưa có dữ liệu
+                                {{ searchKeyword ? 'Không tìm thấy mục nào' : 'Chưa có dữ liệu' }}
                             </td>
                         </tr>
                     </tbody>
@@ -333,10 +361,10 @@ const dialogTitle = computed(() => {
                             autofocus :rules="[v => !!v || 'Tên là bắt buộc']" />
 
                         <v-autocomplete v-if="activeTab !== 'tags'" v-model="form.parent_id" :items="parentOptions"
-                            item-title="name" item-value="id" label="Parent (tùy chọn)" variant="outlined"
-                            density="comfortable" clearable />
+                            item-title="name" item-value="id" label="Mục cha (tùy chọn)" variant="outlined"
+                            density="comfortable" clearable :custom-filter="vietnameseFilter" />
 
-                        <v-text-field v-if="activeTab === 'diagnoses'" v-model="form.icdo_code" label="ICD-O Code"
+                        <v-text-field v-if="activeTab === 'diagnoses'" v-model="form.icdo_code" label="Mã ICD-O"
                             variant="outlined" density="comfortable" placeholder="VD: 8010/3" />
 
                         <v-switch v-if="activeTab === 'organs'" v-model="form.is_active" label="Đang hoạt động"
@@ -387,11 +415,13 @@ const dialogTitle = computed(() => {
 
 .toolbar {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.75rem;
     align-items: center;
 }
 
 .search-input {
+    flex: 1 1 240px;
     max-width: 300px;
 }
 

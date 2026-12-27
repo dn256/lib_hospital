@@ -8,11 +8,12 @@ const props = defineProps<{
 
 const emit = defineEmits(['update:modelValue'])
 
+const { matchesText } = useVietnameseFilter()
 const search = ref('')
 const availableTags = computed(() => {
     return props.tags.filter(t =>
         !props.modelValue.includes(t.id) &&
-        t.name.toLowerCase().includes(search.value.toLowerCase())
+        matchesText([t.name], search.value)
     )
 })
 
@@ -40,7 +41,7 @@ const removeTag = (id: number) => {
         </div>
 
         <div class="input-wrapper">
-            <input v-model="search" placeholder="Nhập để tìm tags..." class="tag-input" />
+            <input v-model="search" placeholder="Nhập để tìm thẻ..." class="tag-input" />
             <div v-if="search && availableTags.length > 0" class="suggestions">
                 <div v-for="tag in availableTags" :key="tag.id" @click="addTag(tag.id)" class="suggestion-item">
                     {{ tag.name }}

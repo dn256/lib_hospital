@@ -11,19 +11,19 @@ const route = useRoute()
 const navItems = computed(() => {
     const items = [
         {
-            title: 'Dashboard',
+            title: 'Tổng quan',
             icon: 'mdi-view-dashboard',
             to: '/admin',
             show: true
         },
         {
-            title: 'Quản lý Cases',
+            title: 'Quản lý ca bệnh',
             icon: 'mdi-file-document-multiple',
             to: '/admin/cases',
             show: true
         },
         {
-            title: 'Duyệt Cases',
+            title: 'Duyệt ca bệnh',
             icon: 'mdi-check-decagram',
             to: '/admin/review',
             show: true
@@ -63,7 +63,7 @@ const isActiveRoute = (path: string) => {
                     </div>
                     <div class="logo-text">
                         <span class="logo-name">PathologyLib</span>
-                        <span class="logo-role">{{ profile?.role || 'Admin' }}</span>
+                        <span class="logo-role">{{ roleLabel(profile?.role) }}</span>
                     </div>
                 </NuxtLink>
             </div>
@@ -100,8 +100,8 @@ const isActiveRoute = (path: string) => {
                             </span>
                         </v-avatar>
                         <div class="user-details">
-                            <span class="user-name">{{ profile?.display_name || 'User' }}</span>
-                            <span class="user-role">{{ profile?.role || 'viewer' }}</span>
+                            <span class="user-name">{{ profile?.display_name || 'Người dùng' }}</span>
+                            <span class="user-role">{{ roleLabel(profile?.role) }}</span>
                         </div>
                     </div>
                 </div>
@@ -270,7 +270,6 @@ const isActiveRoute = (path: string) => {
 .user-role {
     font-size: 0.75rem;
     color: #666;
-    text-transform: capitalize;
 }
 
 .admin-content {

@@ -10,6 +10,7 @@ const { vietnameseFilter } = useVietnameseFilter();
 
 const route = useRoute();
 const embedded = computed(() => route.query.embed === "1");
+const casePath = (versionId: string) => `/cases/${versionId}${embedded.value ? "?embed=1" : ""}`;
 const { search, count, latestPublished } = useCases();
 const { organs, diagnoses, tags, loadAll } = useCatalogs();
 const supabase = useSupabaseClient();
@@ -289,54 +290,88 @@ const copyText = async (text: string, field: string) => {
   }
 };
 
-// Each card groups organs by their name in the organs catalog.
+// Each card groups organs by their name in the organs catalog. A card without
+// names takes every organ that no other card lists, so no case is left out.
 const featuredCategories = [
   {
     icon: "mdi-heart-pulse",
     title: "Tim mạch",
-    description: "Bệnh lý tim và mạch máu",
     organs: ["Tim"],
     color: "#e74c3c",
   },
   {
     icon: "mdi-lungs",
     title: "Hô hấp",
-    description: "Phổi và đường hô hấp",
     organs: ["Phế quản - Phổi"],
     color: "#3498db",
   },
   {
     icon: "mdi-stomach",
     title: "Tiêu hóa",
-    description: "Dạ dày, ruột, gan, mật",
     organs: ["Thực quản", "Dạ dày", "Đại tràng", "Tiêu hoá chung", "Gan - Mật", "Tuyến tuỵ"],
     color: "#27ae60",
   },
   {
     icon: "mdi-brain",
     title: "Thần kinh",
-    description: "Não và hệ thần kinh",
     organs: ["Thần kinh trung ương"],
     color: "#9b59b6",
   },
   {
     icon: "mdi-bone",
     title: "Cơ xương khớp",
-    description: "Xương, khớp và cơ",
     organs: ["Xương", "Sụn", "Mô mềm"],
     color: "#f39c12",
   },
   {
     icon: "mdi-water",
-    title: "Tiết niệu",
-    description: "Thận và đường tiết niệu",
-    organs: ["Thận - Niệu quản", "Sinh thiết thận", "Bàng quang"],
+    title: "Tiết niệu - Nam khoa",
+    organs: ["Thận - Niệu quản", "Sinh thiết thận", "Bàng quang", "Tuyến tiền liệt", "Tinh hoàn", "Dương vật"],
     color: "#1abc9c",
+  },
+  {
+    icon: "mdi-ribbon",
+    title: "Vú - Phụ khoa",
+    organs: ["Tuyến vú", "Tử cung", "Buồng trứng", "Âm hộ - Âm đạo"],
+    color: "#d6457f",
+  },
+  {
+    icon: "mdi-hand-back-left-outline",
+    title: "Da",
+    organs: ["Da & TP phụ thuộc"],
+    color: "#c0785a",
+  },
+  {
+    icon: "mdi-ear-hearing",
+    title: "Đầu cổ - Mắt",
+    organs: ["Tai mũi họng", "Răng hàm mặt", "Tuyến nước bọt", "Mắt"],
+    color: "#4f6bd8",
+  },
+  {
+    icon: "mdi-butterfly-outline",
+    title: "Nội tiết",
+    organs: ["Tuyến giáp", "Tuyến thượng thận", "Tuyến yên"],
+    color: "#7f8c2d",
+  },
+  {
+    icon: "mdi-blood-bag",
+    title: "Hạch - Lách - Ức",
+    organs: ["Hạch", "Lách", "Tuyến ức"],
+    color: "#a93226",
+  },
+  {
+    icon: "mdi-dots-horizontal",
+    title: "Khác",
+    organs: [],
+    color: "#64748b",
   },
 ];
 
+const listedOrgans = new Set(featuredCategories.flatMap(category => category.organs));
 const categoryOrganIds = (names: string[]) =>
-  organs.value.filter(organ => names.includes(organ.name)).map(organ => organ.id as number);
+  organs.value
+    .filter(organ => names.length ? names.includes(organ.name) : !listedOrgans.has(organ.name))
+    .map(organ => organ.id as number);
 
 const categoryCounts = ref<(number | null)[]>(featuredCategories.map(() => null));
 const loadCategoryCounts = async () => {
@@ -466,7 +501,7 @@ const highlights = [
                 <NuxtLink
                   v-for="(latest, idx) in latestCases"
                   :key="latest.id"
-                  :to="`/cases/${latest.id}`"
+                  :to="casePath(latest.id)"
                   class="specimen-card animate-pop"
                   :style="{ animationDelay: `${0.3 + idx * 0.1}s` }"
                 >
@@ -697,7 +732,7 @@ const highlights = [
                   </p>
                 </v-card-text>
                 <v-card-actions class="result-actions">
-                  <NuxtLink :to="`/cases/${row.version_id}`" @click.stop>
+                  <NuxtLink :to="casePath(row.version_id)" @click.stop>
                     <v-btn
                       variant="text"
                       color="primary"
@@ -876,7 +911,7 @@ const highlights = [
             </v-btn>
             <v-spacer />
             <v-btn variant="text" @click="previewDialog = false">Đóng</v-btn>
-            <NuxtLink :to="`/cases/${previewCase.version_id}`">
+            <NuxtLink :to="casePath(previewCase.version_id)">
               <v-btn
                 color="primary"
                 variant="flat"

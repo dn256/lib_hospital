@@ -43,6 +43,7 @@ const navItems = [
 const displayName = computed(() => profile.value?.display_name || user.value?.email?.split('@')[0] || 'Người học')
 const isActive = (to: string) => {
   const [path, query] = to.split('?')
+  if (path === '/library' && route.path.startsWith('/cases/')) return true
   if (route.path !== path) return false
   if (!query) return path === '/atlas' ? !route.query.view || route.query.view === 'atlas' : true
   return new URLSearchParams(query).get('view') === route.query.view

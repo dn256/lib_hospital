@@ -12,6 +12,7 @@ definePageMeta({
 const { profile } = useAuth()
 const { isAdmin, isEditor } = usePermissions()
 const { search, count } = useCases()
+const supabase = useSupabaseClient()
 
 // Stats
 const stats = ref({
@@ -27,14 +28,17 @@ const loading = ref(true)
 onMounted(async () => {
     try {
         // Load stats
-        const [drafts, pending, published] = await Promise.all([
+        const [cases, drafts, pending, published] = await Promise.all([
+            // Every case has exactly one first version, so later versions are not counted twice.
+            supabase.from('case_versions').select('id', { count: 'exact', head: true }).eq('version_no', 1),
             count({ status: ['draft'] }),
             count({ status: ['in_review'] }),
             count({ status: ['published'] })
         ])
 
+        if (cases.error) throw cases.error
         stats.value = {
-            totalCases: (drafts || 0) + (pending || 0) + (published || 0),
+            totalCases: cases.count || 0,
             draftCases: drafts || 0,
             pendingReview: pending || 0,
             publishedCases: published || 0
@@ -50,15 +54,15 @@ onMounted(async () => {
 })
 
 const statCards = [
-    { key: 'totalCases', label: 'Tổng số Cases', icon: 'mdi-file-document-multiple', color: '#1a365d' },
+    { key: 'totalCases', label: 'Tổng số ca bệnh', icon: 'mdi-file-document-multiple', color: '#1a365d' },
     { key: 'draftCases', label: 'Bản nháp', icon: 'mdi-file-edit', color: '#f39c12' },
     { key: 'pendingReview', label: 'Chờ duyệt', icon: 'mdi-clock-outline', color: '#3498db' },
     { key: 'publishedCases', label: 'Đã xuất bản', icon: 'mdi-check-circle', color: '#27ae60' },
 ]
 
 const quickActions = [
-    { title: 'Tạo Case mới', icon: 'mdi-plus-circle', to: '/cases/new', color: 'primary' },
-    { title: 'Duyệt Cases', icon: 'mdi-check-decagram', to: '/admin/review', color: 'info' },
+    { title: 'Tạo ca mới', icon: 'mdi-plus-circle', to: '/cases/new', color: 'primary' },
+    { title: 'Duyệt ca bệnh', icon: 'mdi-check-decagram', to: '/admin/review', color: 'info' },
     { title: 'Quản lý Danh mục', icon: 'mdi-folder-table', to: '/admin/catalogs', color: 'warning' },
 ]
 </script>
@@ -68,11 +72,11 @@ const quickActions = [
         <!-- Welcome Section -->
         <div class="welcome-section mb-8">
             <h2 class="welcome-title">
-                Xin chào, {{ profile?.display_name || 'Admin' }}! 👋
+                Xin chào, {{ profile?.display_name || 'bạn' }}! 👋
             </h2>
             <p class="welcome-text">
                 Đây là tổng quan về hoạt động của thư viện.
-                Bạn đang đăng nhập với vai trò <strong>{{ profile?.role || 'user' }}</strong>.
+                Bạn đang đăng nhập với vai trò <strong>{{ roleLabel(profile?.role) }}</strong>.
             </p>
         </div>
 
@@ -126,7 +130,7 @@ const quickActions = [
                     <v-card-title class="section-title d-flex justify-space-between align-center">
                         <div>
                             <v-icon class="mr-2">mdi-history</v-icon>
-                            Cases gần đây
+                            Ca gần đây
                         </div>
                         <NuxtLink to="/admin/cases" class="view-all-link">
                             Xem tất cả
@@ -139,7 +143,7 @@ const quickActions = [
                         </div>
                         <div v-else-if="recentCases.length === 0" class="empty-state">
                             <v-icon size="48" color="grey-lighten-2">mdi-file-document-outline</v-icon>
-                            <p>Chưa có case nào</p>
+                            <p>Chưa có ca nào</p>
                         </div>
                         <div v-else class="recent-cases-list">
                             <div v-for="c in recentCases" :key="c.version_id" class="case-item">
@@ -151,14 +155,14 @@ const quickActions = [
                                         <v-chip size="x-small"
                                             :color="c.status === 'published' ? 'success' : c.status === 'in_review' ? 'info' : 'warning'"
                                             variant="tonal">
-                                            {{ c.status }}
+                                            {{ caseStatusLabel(c.status) }}
                                         </v-chip>
                                         <span class="case-date">
                                             {{ new Date(c.updated_at).toLocaleDateString('vi-VN') }}
                                         </span>
                                     </div>
                                 </div>
-                                <NuxtLink :to="`/cases/${c.version_id}`" class="case-action" aria-label="Mở case">
+                                <NuxtLink :to="`/cases/${c.version_id}`" class="case-action" aria-label="Mở ca bệnh">
                                     <v-icon size="18">mdi-pencil</v-icon>
                                 </NuxtLink>
                             </div>
@@ -193,7 +197,6 @@ const quickActions = [
 
 .welcome-text strong {
     color: #c9a227;
-    text-transform: capitalize;
 }
 
 /* Stat Cards */

@@ -3,15 +3,14 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVietnameseFilter } from '~/composables/useVietnameseFilter'
 
-definePageMeta({ middleware: 'auth' })
+definePageMeta({ layout: 'admin', middleware: 'auth' })
 
 const { vietnameseFilter } = useVietnameseFilter()
 
 const { createCase } = useCases()
-const { organs, diagnoses, loadAll, addDiagnosis } = useCatalogs()
+const { organs, diagnoses, loadAll, resolveDiagnosisId } = useCatalogs()
 const { isAdmin } = usePermissions()
 const router = useRouter()
-const supabase = useSupabaseClient()
 
 const publishImmediately = ref(false)
 const form = ref({
@@ -31,24 +30,20 @@ const onSubmit = async () => {
         alert('Vui lòng điền đủ thông tin bắt buộc')
         return
     }
+    // Check this first: a new diagnosis must not be left behind by a refused case.
+    if (form.value.description.trim().length < 10) {
+        alert('Mô tả vi thể cần ít nhất 10 ký tự.')
+        return
+    }
 
     loading.value = true
     try {
-        let finalDiagnosisId = form.value.diagnosisId
-        if (typeof finalDiagnosisId === 'object' && finalDiagnosisId !== null) {
-            finalDiagnosisId = (finalDiagnosisId as any).id
-        } else if (typeof finalDiagnosisId === 'string' && finalDiagnosisId.trim() !== '') {
-            const existing = diagnoses.value.find((d: any) => d.name.toLowerCase() === (finalDiagnosisId as string).trim().toLowerCase())
-            if (existing) {
-                finalDiagnosisId = existing.id
-            } else {
-                finalDiagnosisId = await addDiagnosis((finalDiagnosisId as string).trim())
-            }
-        }
+        const diagnosisId = await resolveDiagnosisId(form.value.diagnosisId)
+        if (!diagnosisId) throw new Error('Vui lòng chọn hoặc nhập chẩn đoán')
 
         await createCase({
             organId: form.value.organId,
-            diagnosisId: finalDiagnosisId as number,
+            diagnosisId,
             description: form.value.description,
             note: form.value.note,
             publishImmediately: publishImmediately.value && isAdmin.value

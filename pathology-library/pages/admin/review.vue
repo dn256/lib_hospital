@@ -32,14 +32,14 @@ const tabConfigs = [
         label: 'Chờ duyệt',
         icon: 'mdi-clock-outline',
         color: 'info',
-        description: 'Các case đã gửi và đang chờ phê duyệt'
+        description: 'Các ca đã gửi và đang chờ phê duyệt'
     },
     {
         value: 'draft',
         label: 'Bản nháp',
         icon: 'mdi-file-edit-outline',
         color: 'warning',
-        description: 'Các case đang ở trạng thái bản nháp'
+        description: 'Các ca đang ở trạng thái bản nháp'
     },
 ]
 
@@ -70,10 +70,10 @@ const currentTabConfig = computed(() =>
 // Get status display info
 const getStatusInfo = (status: string) => {
     switch (status) {
-        case 'draft': return { label: 'Bản nháp', color: 'warning' }
-        case 'in_review': return { label: 'Chờ duyệt', color: 'info' }
-        case 'published': return { label: 'Đã xuất bản', color: 'success' }
-        default: return { label: status, color: 'grey' }
+        case 'draft': return { label: caseStatusLabel(status), color: 'warning' }
+        case 'in_review': return { label: caseStatusLabel(status), color: 'info' }
+        case 'published': return { label: caseStatusLabel(status), color: 'success' }
+        default: return { label: caseStatusLabel(status), color: 'grey' }
     }
 }
 
@@ -89,29 +89,29 @@ const getDialogConfig = computed(() => {
     switch (reviewAction.value) {
         case 'publish':
             return {
-                title: 'Xuất bản Case',
+                title: 'Xuất bản ca bệnh',
                 icon: 'mdi-check-circle',
                 color: 'success',
                 buttonText: 'Xuất bản ngay',
-                alert: 'Case sẽ được <strong>xuất bản</strong> và hiển thị công khai cho người dùng.',
+                alert: 'Ca bệnh sẽ được <strong>xuất bản</strong> và hiển thị công khai cho người dùng.',
                 alertType: 'success' as const
             }
         case 'submit_review':
             return {
-                title: 'Gửi để Duyệt',
+                title: 'Gửi duyệt',
                 icon: 'mdi-send-clock',
                 color: 'info',
                 buttonText: 'Gửi duyệt',
-                alert: 'Case sẽ được chuyển sang trạng thái <strong>Chờ duyệt</strong>.',
+                alert: 'Ca bệnh sẽ được chuyển sang trạng thái <strong>Chờ duyệt</strong>.',
                 alertType: 'info' as const
             }
         case 'reject':
             return {
-                title: 'Trả lại Case',
+                title: 'Trả lại ca bệnh',
                 icon: 'mdi-undo',
                 color: 'warning',
                 buttonText: 'Trả lại',
-                alert: 'Case sẽ chuyển về <strong>Bản nháp</strong> để tác giả chỉnh sửa.',
+                alert: 'Ca bệnh sẽ chuyển về <strong>Bản nháp</strong> để tác giả chỉnh sửa.',
                 alertType: 'warning' as const
             }
     }
@@ -156,8 +156,8 @@ const submitReview = async () => {
         <!-- Header -->
         <div class="page-header mb-6">
             <div>
-                <h2 class="page-title">Duyệt & Xuất bản Cases</h2>
-                <p class="page-subtitle">Quản lý, duyệt và xuất bản các case trong hệ thống</p>
+                <h2 class="page-title">Duyệt và xuất bản ca bệnh</h2>
+                <p class="page-subtitle">Quản lý, duyệt và xuất bản các ca bệnh trong hệ thống</p>
             </div>
             <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="loadCases" :loading="loading">
                 Làm mới
@@ -192,8 +192,8 @@ const submitReview = async () => {
 
         <div v-else-if="cases.length === 0" class="empty-state">
             <v-icon size="80" color="success">mdi-check-circle-outline</v-icon>
-            <h3>Không có case nào {{ activeTab === 'in_review' ? 'cần duyệt' : 'trong bản nháp' }}!</h3>
-            <p>{{ activeTab === 'in_review' ? 'Tất cả các case đã được xử lý.' : 'Không có bản nháp nào cần xem xét.' }}
+            <h3>Không có ca nào {{ activeTab === 'in_review' ? 'cần duyệt' : 'trong bản nháp' }}!</h3>
+            <p>{{ activeTab === 'in_review' ? 'Tất cả các ca đã được xử lý.' : 'Không có bản nháp nào cần xem xét.' }}
             </p>
         </div>
 
@@ -282,7 +282,7 @@ const submitReview = async () => {
                 </v-card-title>
                 <v-card-text>
                     <div v-if="selectedCase" class="review-preview mb-4">
-                        <div class="preview-label">Case ID:</div>
+                        <div class="preview-label">Mã ca:</div>
                         <code>{{ selectedCase.case_id?.substring(0, 16) }}</code>
                     </div>
 
