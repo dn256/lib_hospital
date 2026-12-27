@@ -262,12 +262,12 @@ const dialogTitle = computed(() => {
                                 </v-chip>
                             </td>
                             <td class="text-right">
-                                <v-btn v-if="canManageCatalogs" icon variant="text" size="small" color="primary"
+                                <v-btn v-if="canManageCatalogs" icon variant="text" size="small" color="primary" :aria-label="`Sửa ${item.name}`"
                                     @click="openEditDialog(item)">
                                     <v-icon>mdi-pencil</v-icon>
                                     <v-tooltip activator="parent">Sửa</v-tooltip>
                                 </v-btn>
-                                <v-btn v-if="canManageCatalogs" icon variant="text" size="small" color="error"
+                                <v-btn v-if="canManageCatalogs" icon variant="text" size="small" color="error" :aria-label="`Xóa ${item.name}`"
                                     @click="deleteItem(item)">
                                     <v-icon>mdi-delete</v-icon>
                                     <v-tooltip activator="parent">Xóa</v-tooltip>
@@ -290,21 +290,21 @@ const dialogTitle = computed(() => {
                     </div>
                     <div class="pagination-controls">
                         <v-btn icon variant="text" size="small" :disabled="currentPage === 1"
-                            @click="currentPage = 1">
+                            aria-label="Trang đầu" @click="currentPage = 1">
                             <v-icon>mdi-page-first</v-icon>
                             <v-tooltip activator="parent">Trang đầu</v-tooltip>
                         </v-btn>
                         <v-btn icon variant="text" size="small" :disabled="currentPage === 1"
-                            @click="currentPage--">
+                            aria-label="Trang trước" @click="currentPage--">
                             <v-icon>mdi-chevron-left</v-icon>
                         </v-btn>
                         <span class="page-indicator">Trang {{ currentPage }} / {{ totalPages }}</span>
                         <v-btn icon variant="text" size="small" :disabled="currentPage === totalPages"
-                            @click="currentPage++">
+                            aria-label="Trang sau" @click="currentPage++">
                             <v-icon>mdi-chevron-right</v-icon>
                         </v-btn>
                         <v-btn icon variant="text" size="small" :disabled="currentPage === totalPages"
-                            @click="currentPage = totalPages">
+                            aria-label="Trang cuối" @click="currentPage = totalPages">
                             <v-icon>mdi-page-last</v-icon>
                             <v-tooltip activator="parent">Trang cuối</v-tooltip>
                         </v-btn>

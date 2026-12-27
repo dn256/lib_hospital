@@ -177,6 +177,12 @@ const markerCatalogItems = IHC_MARKER_CATALOG.map((entry) => {
 // documents remain attached to the relevant marker profile to keep this list readable.
 const referenceLibrary = [...IHC_PANEL_REFERENCES]
 
+// Source images can disappear from Human Protein Atlas without notice.
+const failedImages = ref<Set<string>>(new Set())
+const markImageFailed = (url: string) => {
+  failedImages.value = new Set([...failedImages.value, url])
+}
+
 const markerAtlasStats = computed(() => ({
   markers: IHC_MARKER_CATALOG.length,
   reviewed: markerCatalogItems.filter(item => item.profile || item.foundation.curated).length,
@@ -454,8 +460,8 @@ watch(activeMode, mode => {
             <span>{{ item.profile ? item.profile.category : 'NordiQC assessment' }}</span>
             <small>{{ item.entry.assessmentYear }}</small>
           </header>
-          <div v-if="item.images" class="marker-image-preview">
-            <img :src="item.images.positive.imageUrl" :alt="`${item.entry.name}: ${localizedTissue(item.images.positive.tissue)}`" loading="lazy">
+          <div v-if="item.images" class="marker-image-preview" :class="{ 'image-unavailable': failedImages.has(item.images.positive.imageUrl) }">
+            <img v-if="!failedImages.has(item.images.positive.imageUrl)" @error="markImageFailed(item.images.positive.imageUrl)" :src="item.images.positive.imageUrl" :alt="`${item.entry.name}: ${localizedTissue(item.images.positive.tissue)}`" loading="lazy">
             <b>{{ localizedTissue(item.images.positive.tissue) }}</b>
           </div>
           <div v-else-if="item.profile" class="stain-preview" :class="item.profile.localization" aria-hidden="true">
@@ -580,7 +586,7 @@ watch(activeMode, mode => {
             <div class="image-pair">
               <a v-for="image in [selectedMarkerImages.positive, selectedMarkerImages.negative]" :key="image.imageUrl" :href="image.sourceUrl" target="_blank" rel="noopener noreferrer">
                 <figure>
-                  <div class="image-frame"><img :src="image.imageUrl" :alt="`${selectedMarker.name}: ${localizedImageText(image.label)} tại ${localizedTissue(image.tissue)}`" loading="lazy"></div>
+                  <div class="image-frame" :class="{ 'image-unavailable': failedImages.has(image.imageUrl) }"><img v-if="!failedImages.has(image.imageUrl)" @error="markImageFailed(image.imageUrl)" :src="image.imageUrl" :alt="`${selectedMarker.name}: ${localizedImageText(image.label)} tại ${localizedTissue(image.tissue)}`" loading="lazy"></div>
                   <figcaption><b>{{ localizedImageText(image.label) }}</b><span>{{ localizedTissue(image.tissue) }} · {{ image.antibody }}</span><p>{{ localizedImageText(image.finding) }}</p><small>{{ image.source }} · {{ image.license }}</small></figcaption>
                 </figure>
               </a>
@@ -671,7 +677,7 @@ watch(activeMode, mode => {
             <div class="section-heading"><div><p class="section-kicker">ẢNH MÔ THAM CHIẾU</p><h3>Biểu hiện ở mô bình thường</h3></div><a :href="HPA_IMAGE_METHOD_URL" target="_blank" rel="noopener noreferrer">Phương pháp HPA <v-icon size="16">mdi-open-in-new</v-icon></a></div>
             <div class="image-pair">
               <a v-for="image in [selectedCatalogImages.positive, selectedCatalogImages.negative]" :key="image.imageUrl" :href="image.sourceUrl" target="_blank" rel="noopener noreferrer">
-                <figure><div class="image-frame"><img :src="image.imageUrl" :alt="`${selectedCatalogEntry.name}: ${localizedImageText(image.label)} tại ${localizedTissue(image.tissue)}`" loading="lazy"></div><figcaption><b>{{ localizedImageText(image.label) }}</b><span>{{ localizedTissue(image.tissue) }} · {{ image.antibody }}</span><p>{{ localizedImageText(image.finding) }}</p><small>{{ image.source }} · {{ image.license }}</small></figcaption></figure>
+                <figure><div class="image-frame" :class="{ 'image-unavailable': failedImages.has(image.imageUrl) }"><img v-if="!failedImages.has(image.imageUrl)" @error="markImageFailed(image.imageUrl)" :src="image.imageUrl" :alt="`${selectedCatalogEntry.name}: ${localizedImageText(image.label)} tại ${localizedTissue(image.tissue)}`" loading="lazy"></div><figcaption><b>{{ localizedImageText(image.label) }}</b><span>{{ localizedTissue(image.tissue) }} · {{ image.antibody }}</span><p>{{ localizedImageText(image.finding) }}</p><small>{{ image.source }} · {{ image.license }}</small></figcaption></figure>
               </a>
             </div>
             <p class="image-note"><v-icon size="17">mdi-information-outline</v-icon>{{ selectedCatalogImages.note }} <a :href="HPA_LICENSE_URL" target="_blank" rel="noopener noreferrer">Giấy phép ảnh</a></p>
@@ -860,6 +866,8 @@ watch(activeMode, mode => {
 .image-pair>a { color: inherit; text-decoration: none; }
 .image-pair figure { height: 100%; margin: 0; overflow: hidden; background: #f7fafb; border: 1px solid #ccdadd; border-radius: 6px; }
 .image-frame { aspect-ratio: 16/9; overflow: hidden; background: #e8edef; }
+.image-unavailable { display: grid; place-items: center; }
+.image-unavailable::before { content: 'Ảnh nguồn không còn khả dụng'; padding: 0 12px; color: #5d727c; font-size: .8rem; text-align: center; }
 .image-frame img { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .22s ease; }
 .image-pair>a:hover img { transform: scale(1.025); }
 .image-pair figcaption { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 12px; }

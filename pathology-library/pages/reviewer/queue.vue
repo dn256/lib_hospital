@@ -2,6 +2,8 @@
 import { ref, onMounted } from 'vue'
 import { useCases } from '~/composables/useCases'
 
+definePageMeta({ middleware: 'auth' })
+
 const { search, approvePublish, archive } = useCases()
 
 const rows = ref<any[]>([])

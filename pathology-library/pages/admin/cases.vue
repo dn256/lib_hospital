@@ -106,7 +106,7 @@ const handleDelete = async (c: any) => {
                 <h2 class="page-title">Quản lý Cases</h2>
                 <p class="page-subtitle">Xem và quản lý tất cả các case trong hệ thống</p>
             </div>
-            <NuxtLink v-if="isEditor" to="/editor/new">
+            <NuxtLink v-if="isEditor" to="/cases/new">
                 <v-btn color="primary" prepend-icon="mdi-plus">
                     Tạo Case mới
                 </v-btn>
@@ -184,18 +184,18 @@ const handleDelete = async (c: any) => {
                             </td>
                             <td class="text-right">
                                 <NuxtLink :to="`/cases/${c.version_id}`">
-                                    <v-btn icon variant="text" size="small" color="info">
+                                    <v-btn icon variant="text" size="small" color="info" aria-label="Xem">
                                         <v-icon>mdi-eye</v-icon>
                                         <v-tooltip activator="parent">Xem</v-tooltip>
                                     </v-btn>
                                 </NuxtLink>
                                 <NuxtLink v-if="isEditor" :to="`/cases/${c.version_id}?edit=true`">
-                                    <v-btn icon variant="text" size="small" color="primary">
+                                    <v-btn icon variant="text" size="small" color="primary" aria-label="Sửa">
                                         <v-icon>mdi-pencil</v-icon>
                                         <v-tooltip activator="parent">Sửa</v-tooltip>
                                     </v-btn>
                                 </NuxtLink>
-                                <v-btn v-if="isAdmin" icon variant="text" size="small" color="error"
+                                <v-btn v-if="isAdmin" icon variant="text" size="small" color="error" aria-label="Xóa"
                                     @click="handleDelete(c)">
                                     <v-icon>mdi-delete</v-icon>
                                     <v-tooltip activator="parent">Xóa</v-tooltip>

@@ -14,10 +14,12 @@ export const useCases = () => {
     const supabase = useSupabaseClient()
 
     const count = async (p: SearchParams) => {
-        const { count: countRes, error } = await supabase.from('case_versions')
-            .select('id', { count: 'estimated', head: true })
+        let query = supabase.from('case_versions')
+            .select('id', { count: 'exact', head: true })
             .in('status', p.status || ['published'])
+        if (p.organIds) query = query.in('organ_id', p.organIds)
 
+        const { count: countRes, error } = await query
         if (error) throw error
         return countRes
     }
@@ -34,6 +36,16 @@ export const useCases = () => {
         })
         if (error) throw error
         return data
+    }
+
+    const latestPublished = async (limit: number) => {
+        const { data, error } = await supabase.from('case_versions')
+            .select('id, updated_at, organ:organs(name), diagnosis:diagnoses(name)')
+            .eq('status', 'published')
+            .order('updated_at', { ascending: false })
+            .limit(limit)
+        if (error) throw error
+        return data ?? []
     }
 
     const createCase = async (payload: { organId: number; diagnosisId: number; description: string; note?: string; publishImmediately?: boolean }) => {
@@ -85,5 +97,5 @@ export const useCases = () => {
         if (caseErr) throw caseErr
     }
 
-    return { search, count, createCase, clonePublished, submitForReview, approvePublish, archive, deleteCase }
+    return { search, count, latestPublished, createCase, clonePublished, submitForReview, approvePublish, archive, deleteCase }
 }

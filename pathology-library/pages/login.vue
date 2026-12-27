@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '~/composables/useAuth'
 
@@ -16,10 +16,10 @@ const showConfirmPassword = ref(false)
 const isLoading = ref(false)
 const errorMessage = ref('')
 
-const redirectTarget = computed(() => {
-  const value = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-  return value.startsWith('/') && !value.startsWith('//') ? value : '/'
-})
+// Read once: the query is gone as soon as the first redirect leaves this page.
+const requestedPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+const redirectTarget = requestedPath.startsWith('/') && !requestedPath.startsWith('//') ? requestedPath : '/'
+
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 const passwordRules = [
@@ -61,6 +61,14 @@ const toggleMode = () => {
   confirmPassword.value = ''
 }
 
+const signInErrorMessage = (error: any) => {
+  if (error?.code === 'email_not_confirmed') return 'Email chưa được xác nhận. Vui lòng mở thư xác nhận trong hộp thư của bạn.'
+  if (error?.code === 'invalid_credentials') return 'Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.'
+  if (error?.status === 429) return 'Bạn đã thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.'
+  if (error?.name === 'AuthRetryableFetchError') return 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng rồi thử lại.'
+  return 'Không thể đăng nhập lúc này. Vui lòng thử lại sau.'
+}
+
 const handleSubmit = async () => {
   errorMessage.value = ''
 
@@ -86,7 +94,7 @@ const handleSubmit = async () => {
   try {
     if (isLogin.value) {
       await signInWithPassword(email.value, password.value)
-      await router.push(redirectTarget.value)
+      await router.push(redirectTarget)
     } else {
       await signUp(email.value, password.value)
       errorMessage.value = 'Tài khoản đã được tạo. Vui lòng kiểm tra email xác nhận trước khi đăng nhập.'
@@ -97,16 +105,17 @@ const handleSubmit = async () => {
   } catch (error: any) {
     console.error('Auth error:', error)
     errorMessage.value = isLogin.value
-      ? 'Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.'
+      ? signInErrorMessage(error)
       : error?.message || 'Không thể tạo tài khoản lúc này.'
   } finally {
     isLoading.value = false
   }
 }
 
-onMounted(() => {
-  if (user.value) router.push(redirectTarget.value)
-})
+// Covers both a fresh sign-in and a saved session restored after this page opens.
+watch(user, (value) => {
+  if (value) void router.push(redirectTarget)
+}, { immediate: true })
 </script>
 
 <template>
