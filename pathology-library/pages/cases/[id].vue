@@ -15,7 +15,14 @@ const route = useRoute();
 const router = useRouter();
 const id = route.params.id as string;
 const supabase = useSupabaseClient();
-const { submitForReview, deleteCase } = useCases();
+const {
+  saveVersion,
+  submitForReview,
+  publishNow,
+  discardDraft,
+  publishedVersionFor,
+  deleteCase,
+} = useCases();
 const { organs, diagnoses, tags, loadAll, addDiagnosis } = useCatalogs();
 const { isAdmin, canCreateCase } = usePermissions();
 
@@ -26,6 +33,29 @@ const loading = ref(true);
 const loadError = ref(false);
 const isEditing = ref(route.query.edit === "true");
 const saving = ref(false);
+
+// Other versions of this case that the reader may see.
+const otherVersions = ref<{ id: string; status: string; version_no: number }[]>(
+  [],
+);
+const isOpenStatus = (status?: string) =>
+  status === "draft" || status === "in_review";
+// Saving a published or archived version creates a draft; the original stays.
+const savesAsDraft = computed(
+  () => !!caseDetail.value && !isOpenStatus(caseDetail.value.status),
+);
+const openVersion = computed(() =>
+  savesAsDraft.value
+    ? otherVersions.value.find((version) => isOpenStatus(version.status))
+    : undefined,
+);
+const publicVersion = computed(() =>
+  caseDetail.value?.status === "published"
+    ? undefined
+    : otherVersions.value.find((version) => version.status === "published"),
+);
+const casePath = (versionId: string, edit = false) =>
+  `/cases/${versionId}${edit ? "?edit=true" : ""}`;
 
 const organName = computed(() => {
   if (!caseDetail.value?.organ_id) return "N/A";
@@ -71,10 +101,28 @@ const loadData = async () => {
     if (error && error.code !== "22P02") throw error;
     if (!data) {
       caseDetail.value = null;
+      // An older link may point to a version that has since been replaced.
+      const current = error ? null : await publishedVersionFor(id);
+      if (current && current !== id) await router.replace(casePath(current));
       return;
     }
-    caseDetail.value = { ...data };
     const dbId = data.id;
+
+    const { data: versions, error: versionsError } = await supabase
+      .from("case_versions")
+      .select("id, status, version_no")
+      .eq("case_id", data.case_id)
+      .neq("id", dbId)
+      .order("version_no", { ascending: false });
+    if (versionsError) throw versionsError;
+    otherVersions.value = versions ?? [];
+    caseDetail.value = { ...data };
+
+    // Continue in the draft that already exists instead of starting another one.
+    if (isEditing.value && openVersion.value) {
+      await router.replace(casePath(openVersion.value.id, true));
+      return;
+    }
 
     // Add to catalogs if missing (so that v-autocomplete can show the name)
     if (caseDetail.value.organ_id) {
@@ -122,7 +170,7 @@ const loadData = async () => {
   }
 };
 
-const onSave = async () => {
+const onSave = async (): Promise<string> => {
   saving.value = true;
   try {
     let finalDiagnosisId = caseDetail.value.diagnosis_id;
@@ -144,38 +192,13 @@ const onSave = async () => {
       caseDetail.value.diagnosis_id = finalDiagnosisId;
     }
 
-    const dbId = caseDetail.value.id;
-    // Update version
-    const { error } = await supabase
-      .from("case_versions")
-      .update({
-        organ_id: caseDetail.value.organ_id,
-        diagnosis_id: finalDiagnosisId,
-        microscopic_description: caseDetail.value.microscopic_description,
-        note: caseDetail.value.note,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", dbId);
-
-    if (error) throw error;
-
-    // Update tags
-    const { error: delError } = await supabase
-      .from("case_version_tags")
-      .delete()
-      .eq("version_id", dbId);
-    if (delError) throw delError;
-
-    if (selectedTagIds.value.length > 0) {
-      const tagRows = selectedTagIds.value.map((tid) => ({
-        version_id: dbId,
-        tag_id: tid,
-      }));
-      const { error: insError } = await supabase
-        .from("case_version_tags")
-        .insert(tagRows);
-      if (insError) throw insError;
-    }
+    return await saveVersion(caseDetail.value.id, {
+      organId: caseDetail.value.organ_id,
+      diagnosisId: finalDiagnosisId,
+      description: caseDetail.value.microscopic_description,
+      note: caseDetail.value.note,
+      tagIds: selectedTagIds.value,
+    });
   } catch (e: any) {
     throw new Error(e.message || "Lỗi khi lưu");
   } finally {
@@ -183,13 +206,48 @@ const onSave = async () => {
   }
 };
 
+// Leave the form for the version that now holds the changes.
+const showVersion = async (versionId: string, edit = false) => {
+  if (versionId !== id) {
+    await router.push(casePath(versionId, edit));
+    return;
+  }
+  isEditing.value = edit;
+  await loadData();
+};
+
 const handleSave = async () => {
   try {
-    await onSave();
-    alert("Đã lưu nháp");
-    isEditing.value = false;
+    const versionId = await onSave();
+    alert(
+      versionId !== id
+        ? "Đã lưu thành bản nháp mới. Nội dung đang công khai chưa thay đổi."
+        : "Đã lưu nháp",
+    );
+    await showVersion(versionId);
   } catch (e: any) {
     alert(e.message);
+  }
+};
+
+// Save, then submit or publish. When only the second step fails, continue in the
+// saved draft so that the changes stay on screen.
+const saveThen = async (
+  action: (versionId: string) => Promise<void>,
+  failure: string,
+) => {
+  let savedId: string | null = null;
+  try {
+    savedId = await onSave();
+    saving.value = true;
+    await action(savedId);
+    return savedId;
+  } catch (e: any) {
+    alert(failure + e.message);
+    if (savedId) await showVersion(savedId, true);
+    return null;
+  } finally {
+    saving.value = false;
   }
 };
 
@@ -200,14 +258,9 @@ const handleSubmitReview = async () => {
     )
   )
     return;
-  try {
-    await onSave(); // Ensure latest changes are saved
-    await submitForReview(caseDetail.value.id);
-    alert("Đã gửi duyệt thành công!");
-    router.push("/");
-  } catch (e: any) {
-    alert("Lỗi gửi duyệt: " + e.message);
-  }
+  if (!(await saveThen(submitForReview, "Lỗi gửi duyệt: "))) return;
+  alert("Đã gửi duyệt thành công!");
+  router.push("/");
 };
 
 const handlePublishNow = async () => {
@@ -217,30 +270,29 @@ const handlePublishNow = async () => {
     )
   )
     return;
+  const versionId = await saveThen(publishNow, "Lỗi xuất bản: ");
+  if (!versionId) return;
+  alert("Đã xuất bản thành công!");
+  await showVersion(versionId);
+};
+
+const handleDiscardDraft = async () => {
+  if (
+    !confirm("Bỏ bản nháp này? Bản đang công khai của ca vẫn được giữ nguyên.")
+  )
+    return;
   try {
-    await onSave(); // Save latest changes first
-
-    const { error } = await supabase
-      .from("case_versions")
-      .update({
-        status: "published",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", caseDetail.value.id);
-
-    if (error) throw error;
-    alert("Đã xuất bản thành công!");
-    isEditing.value = false;
-    caseDetail.value.status = "published";
+    await discardDraft(caseDetail.value.id);
+    await router.push(casePath(publicVersion.value!.id));
   } catch (e: any) {
-    alert("Lỗi xuất bản: " + e.message);
+    alert("Lỗi khi bỏ bản nháp: " + e.message);
   }
 };
 
 const handleDelete = async () => {
   if (
     !confirm(
-      "Bạn có chắc muốn xóa case này?\nHành động này không thể hoàn tác!",
+      "Bạn có chắc muốn xóa case này?\nMọi phiên bản của ca, kể cả bản đang công khai, sẽ bị xóa và không thể hoàn tác!",
     )
   )
     return;
@@ -259,6 +311,8 @@ const toggleEdit = () => {
       isEditing.value = false;
       loadData(); // reload discard changes
     }
+  } else if (openVersion.value) {
+    router.push(casePath(openVersion.value.id, true));
   } else {
     isEditing.value = true;
   }
@@ -278,11 +332,22 @@ const toggleEdit = () => {
         <NuxtLink to="/library" class="back-link">← Quay lại danh sách</NuxtLink>
         <div v-if="isAdmin || canCreateCase" class="edit-actions">
           <button v-if="!isEditing" @click="toggleEdit" class="btn btn-edit">
-            Chỉnh sửa
+            {{ openVersion ? "Mở bản nháp" : "Chỉnh sửa" }}
           </button>
           <button v-else @click="toggleEdit" class="btn btn-cancel">Hủy</button>
         </div>
       </div>
+
+      <p v-if="publicVersion" class="version-note">
+        Đây không phải bản đang công khai.
+        <NuxtLink :to="casePath(publicVersion.id)">Xem bản công khai</NuxtLink>
+      </p>
+      <p
+        v-if="caseDetail.status === 'draft' && caseDetail.review_comment"
+        class="version-note"
+      >
+        <strong>Lý do trả lại:</strong> {{ caseDetail.review_comment }}
+      </p>
 
       <template v-if="!isEditing">
         <!-- DETAIL VIEW -->
@@ -325,6 +390,9 @@ const toggleEdit = () => {
         </h1>
         <div class="status-bar">
           Trạng thái hiện tại: <strong>{{ caseDetail.status }}</strong>
+          <template v-if="savesAsDraft">
+            · Khi lưu, thay đổi nằm trong bản nháp mới; bản này giữ nguyên.
+          </template>
         </div>
 
         <div class="form-layout">
@@ -393,9 +461,10 @@ const toggleEdit = () => {
                 :disabled="saving"
                 class="btn btn-save"
               >
-                {{ saving ? "Đang lưu..." : "Lưu Nháp" }}
+                {{ saving ? "Đang lưu..." : caseDetail.status === "in_review" ? "Lưu" : "Lưu Nháp" }}
               </button>
               <button
+                v-if="caseDetail.status !== 'in_review'"
                 @click="handleSubmitReview"
                 :disabled="saving"
                 class="btn btn-submit"
@@ -409,6 +478,14 @@ const toggleEdit = () => {
                 class="btn btn-publish"
               >
                 🚀 Xuất bản ngay
+              </button>
+              <button
+                v-if="caseDetail.status === 'draft' && publicVersion"
+                @click="handleDiscardDraft"
+                :disabled="saving"
+                class="btn btn-cancel"
+              >
+                Bỏ bản nháp
               </button>
               <button
                 v-if="isAdmin"
@@ -441,6 +518,14 @@ const toggleEdit = () => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+}
+
+.version-note {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border-left: 4px solid #f59e0b;
+  background: #fffbeb;
+  white-space: pre-line;
 }
 
 .back-link {

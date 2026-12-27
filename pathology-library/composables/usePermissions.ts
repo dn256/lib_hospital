@@ -23,7 +23,8 @@ export const usePermissions = () => {
 
     const canEditCase = computed(() => isEditor.value)
 
-    const canReviewCase = computed(() => isReviewer.value)
+    // Editors write cases; approving them takes a reviewer or an administrator.
+    const canReviewCase = computed(() => ['admin', 'reviewer'].includes(userRole.value))
 
     const canManageUsers = computed(() => isAdmin.value)
 
