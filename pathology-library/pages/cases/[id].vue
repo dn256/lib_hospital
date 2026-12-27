@@ -10,6 +10,7 @@ import { usePermissions } from "~/composables/usePermissions";
 definePageMeta({ layout: "library", middleware: "auth" });
 
 const { vietnameseFilter } = useVietnameseFilter();
+const { tr } = useLibraryLanguage();
 
 const route = useRoute();
 const router = useRouter();
@@ -24,15 +25,37 @@ const {
   deleteCase,
 } = useCases();
 const { organs, diagnoses, tags, loadAll, resolveDiagnosisId } = useCatalogs();
-const { isAdmin, canCreateCase } = usePermissions();
+const { isAdmin, isReviewer, canEditCase } = usePermissions();
+const { profile, loadProfile } = useAuth();
 
 const caseDetail = ref<any>(null);
 const selectedTagIds = ref<number[]>([]);
 
 const loading = ref(true);
 const loadError = ref(false);
-const isEditing = ref(route.query.edit === "true");
+const editRequested = ref(route.query.edit === "true");
+// The address alone must not open the form: a viewer could not save anything.
+// Reviewers have no edit button, but correct cases from the review queue.
+const isEditing = computed({
+  get: () => editRequested.value && isReviewer.value,
+  set: (value) => {
+    editRequested.value = value;
+  },
+});
 const saving = ref(false);
+
+const { hasChanges, markSaved } = useUnsavedChanges(() => {
+  if (!isEditing.value || !caseDetail.value) return null;
+  const { organ_id, diagnosis_id, microscopic_description, note } =
+    caseDetail.value;
+  return [
+    organ_id ?? null,
+    diagnosis_id?.id ?? diagnosis_id ?? null,
+    microscopic_description || "",
+    note || "",
+    [...selectedTagIds.value].sort((a, b) => a - b),
+  ];
+});
 
 // Other versions of this case that the reader may see.
 const otherVersions = ref<{ id: string; status: string; version_no: number }[]>(
@@ -56,7 +79,10 @@ const publicVersion = computed(() =>
 );
 // Inside the split-screen workspace, every link must stay in embedded mode.
 const embedded = route.query.embed === "1";
-const libraryPath = embedded ? "/library?embed=1" : "/library";
+// Go back to the search that led here, when there was one.
+const libraryPath = useState("library-return", () =>
+  embedded ? "/library?embed=1" : "/library",
+);
 const casePath = (versionId: string, edit = false) => {
   const query = [edit && "edit=true", embedded && "embed=1"].filter(Boolean);
   return `/cases/${versionId}${query.length ? `?${query.join("&")}` : ""}`;
@@ -86,9 +112,15 @@ const diagnosisName = computed(() => {
   );
 });
 
+useHead({
+  title: () =>
+    `${caseDetail.value?.diagnosis_id ? diagnosisName.value : tr("Ca bệnh")} · PathologyLib`,
+});
+
 onMounted(async () => {
   // The case query already includes its organ and diagnosis names. Catalogs only
   // feed the edit form, so they must not delay the case itself.
+  if (editRequested.value && !profile.value) await loadProfile();
   await loadData();
   loadAll().catch(console.error);
 });
@@ -172,6 +204,7 @@ const loadData = async () => {
     loadError.value = true;
   } finally {
     loading.value = false;
+    markSaved();
   }
 };
 
@@ -186,13 +219,15 @@ const onSave = async (): Promise<string> => {
       throw new Error("Cần chọn cơ quan và chẩn đoán.");
     caseDetail.value.diagnosis_id = diagnosisId;
 
-    return await saveVersion(caseDetail.value.id, {
+    const versionId = await saveVersion(caseDetail.value.id, {
       organId: caseDetail.value.organ_id,
       diagnosisId,
       description: caseDetail.value.microscopic_description,
       note: caseDetail.value.note,
       tagIds: selectedTagIds.value,
     });
+    markSaved();
+    return versionId;
   } catch (e: any) {
     throw new Error(e.message || "Lỗi khi lưu");
   } finally {
@@ -277,6 +312,7 @@ const handleDiscardDraft = async () => {
     return;
   try {
     await discardDraft(caseDetail.value.id);
+    markSaved();
     await router.push(casePath(publicVersion.value!.id));
   } catch (e: any) {
     alert("Lỗi khi bỏ bản nháp: " + e.message);
@@ -292,6 +328,7 @@ const handleDelete = async () => {
     return;
   try {
     await deleteCase(caseDetail.value.case_id);
+    markSaved();
     alert("Đã xóa ca bệnh thành công!");
     router.push("/");
   } catch (e: any) {
@@ -301,62 +338,62 @@ const handleDelete = async () => {
 
 const toggleEdit = () => {
   if (isEditing.value) {
-    if (confirm("Hủy bỏ các thay đổi?")) {
-      isEditing.value = false;
-      loadData(); // reload discard changes
-    }
+    if (hasChanges.value && !confirm("Hủy bỏ các thay đổi?")) return;
+    isEditing.value = false;
+    loadData(); // reload discard changes
   } else if (openVersion.value) {
     router.push(casePath(openVersion.value.id, true));
   } else {
     isEditing.value = true;
+    markSaved();
   }
 };
 </script>
 
 <template>
   <div class="container">
-    <div v-if="loading" class="loading">Đang tải...</div>
+    <div v-if="loading" class="loading">{{ tr('Đang tải...') }}</div>
     <div v-else-if="!caseDetail && loadError" class="error" role="alert">
-      Không tải được ca bệnh. Vui lòng kiểm tra kết nối mạng.
-      <button class="btn" @click="loadData">Thử lại</button>
+      {{ tr('Không tải được ca bệnh. Vui lòng kiểm tra kết nối mạng.') }}
+      <button class="btn" @click="loadData">{{ tr('Thử lại') }}</button>
     </div>
-    <div v-else-if="!caseDetail" class="error">Không tìm thấy ca bệnh</div>
+    <div v-else-if="!caseDetail" class="error">{{ tr('Không tìm thấy ca bệnh') }}</div>
     <div v-else class="detail-card">
       <div class="actions-header">
-        <NuxtLink :to="libraryPath" class="back-link">← Quay lại danh sách</NuxtLink>
-        <div v-if="isAdmin || canCreateCase" class="edit-actions">
+        <NuxtLink :to="libraryPath" class="back-link">{{ tr('← Quay lại danh sách') }}</NuxtLink>
+        <div v-if="canEditCase || isEditing" class="edit-actions">
           <button v-if="!isEditing" @click="toggleEdit" class="btn btn-edit">
-            {{ openVersion ? "Mở bản nháp" : "Chỉnh sửa" }}
+            {{ openVersion ? tr('Mở bản nháp') : tr('Chỉnh sửa') }}
           </button>
-          <button v-else @click="toggleEdit" class="btn btn-cancel">Hủy</button>
+          <button v-else @click="toggleEdit" class="btn btn-cancel">{{ tr('Hủy') }}</button>
         </div>
       </div>
 
       <p v-if="publicVersion" class="version-note">
-        Đây không phải bản đang công khai.
-        <NuxtLink :to="casePath(publicVersion.id)">Xem bản công khai</NuxtLink>
+        {{ tr('Đây không phải bản đang công khai.') }}
+        <NuxtLink :to="casePath(publicVersion.id)">{{ tr('Xem bản công khai') }}</NuxtLink>
       </p>
       <p
         v-if="caseDetail.status === 'draft' && caseDetail.review_comment"
         class="version-note"
       >
-        <strong>Lý do trả lại:</strong> {{ caseDetail.review_comment }}
+        <strong>{{ tr('Lý do trả lại:') }}</strong> {{ caseDetail.review_comment }}
       </p>
 
       <template v-if="!isEditing">
         <!-- DETAIL VIEW -->
         <div class="header">
           <h1 class="title">{{ diagnosisName }}</h1>
-          <span class="status-badge">{{ caseStatusLabel(caseDetail.status) }}</span>
+          <span class="status-badge">{{ tr(caseStatusLabel(caseDetail.status)) }}</span>
         </div>
 
         <div class="meta-grid">
           <div class="meta-item">
-            <span class="label">Cơ quan:</span>
+            <span class="label">{{ tr('Cơ quan:') }}</span>
             <span class="value">{{ organName }}</span>
           </div>
           <div class="meta-item">
-            <span class="label">Ngày cập nhật:</span>
+            <span class="label">{{ tr('Ngày cập nhật:') }}</span>
             <span class="value">{{
               new Date(caseDetail.updated_at).toLocaleDateString("vi-VN")
             }}</span>
@@ -364,14 +401,14 @@ const toggleEdit = () => {
         </div>
 
         <div class="section">
-          <h2>Mô tả vi thể</h2>
+          <h2>{{ tr('Mô tả vi thể') }}</h2>
           <div class="content description-box">
             {{ caseDetail.microscopic_description }}
           </div>
         </div>
 
         <div class="section" v-if="caseDetail.note">
-          <h2>Ghi chú</h2>
+          <h2>{{ tr('Ghi chú') }}</h2>
           <div class="content">
             {{ caseDetail.note }}
           </div>
@@ -392,16 +429,18 @@ const toggleEdit = () => {
         <div class="form-layout">
           <div class="main-column">
             <div class="form-group">
-              <label>Mô tả vi thể</label>
+              <label for="case-description">Mô tả vi thể</label>
               <textarea
+                id="case-description"
                 v-model="caseDetail.microscopic_description"
                 rows="15"
                 class="input-control"
               ></textarea>
             </div>
             <div class="form-group">
-              <label>Ghi chú</label>
+              <label for="case-note">Ghi chú</label>
               <textarea
+                id="case-note"
                 v-model="caseDetail.note"
                 rows="3"
                 class="input-control"
@@ -542,6 +581,7 @@ const toggleEdit = () => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 16px;
   margin-bottom: 20px;
   border-bottom: 1px solid #eee;
   padding-bottom: 20px;
@@ -561,6 +601,7 @@ const toggleEdit = () => {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .meta-grid {
@@ -693,13 +734,13 @@ const toggleEdit = () => {
 }
 
 .btn-edit {
-  background: #10b981;
+  background: #047857;
   color: white;
   padding: 8px 16px;
 }
 
 .btn-save {
-  background: #10b981;
+  background: #047857;
   color: white;
 }
 
@@ -709,12 +750,12 @@ const toggleEdit = () => {
 }
 
 .btn-publish {
-  background: #16a34a;
+  background: #15803d;
   color: white;
 }
 
 .btn-publish:hover {
-  background: #15803d;
+  background: #166534;
 }
 
 .btn-cancel {

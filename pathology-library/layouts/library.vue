@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -11,23 +11,7 @@ const isWorkspace = computed(() => route.path === '/workspace')
 const isLibrary = computed(() => route.path === '/library')
 const showSharedBackground = computed(() => !embedded.value && !isLibrary.value && !isWorkspace.value)
 
-const { locale, english, label } = useLibraryLanguage()
-const languageKey = 'pathologylib-language'
-onMounted(() => {
-  try {
-    if (localStorage.getItem(languageKey) === 'en') locale.value = 'en'
-  } catch {
-    // The current session can still switch languages.
-  }
-})
-const changeLanguage = () => {
-  locale.value = english.value ? 'vi' : 'en'
-  try {
-    localStorage.setItem(languageKey, locale.value)
-  } catch {
-    // Keep the current selection in memory if storage is unavailable.
-  }
-}
+const { english, label, tr, changeLanguage } = useLibraryLanguage()
 
 const navItems = [
   { title: 'Trang chủ', icon: 'mdi-home-outline', to: '/' },
@@ -60,15 +44,15 @@ const handleLogout = async () => {
     <AnimatedBackground v-if="showSharedBackground" />
     <div v-if="showSharedBackground" class="shell-background-overlay" />
     <header v-if="!embedded" class="library-header">
-      <NuxtLink to="/" class="brand" aria-label="Về trang chủ PathologyLib">
+      <NuxtLink to="/" class="brand" :aria-label="tr('Về trang chủ PathologyLib')">
         <span class="brand-mark"><v-icon size="23">mdi-microscope</v-icon></span>
         <span class="brand-copy">
           <strong>PathologyLib</strong>
-          <small>Thư viện mô bệnh học</small>
+          <small>{{ tr('Thư viện mô bệnh học') }}</small>
         </span>
       </NuxtLink>
 
-      <nav class="desktop-nav" aria-label="Điều hướng chính">
+      <nav class="desktop-nav" :aria-label="tr('Điều hướng chính')">
         <NuxtLink
           v-for="item in navItems"
           :key="item.to"
@@ -78,7 +62,7 @@ const handleLogout = async () => {
           :aria-current="isActive(item.to) ? 'page' : undefined"
         >
           <v-icon size="17">{{ item.icon }}</v-icon>
-          <span>{{ item.title }}</span>
+          <span>{{ tr(item.title) }}</span>
         </NuxtLink>
       </nav>
 
@@ -100,10 +84,10 @@ const handleLogout = async () => {
           variant="flat"
           size="small"
           prepend-icon="mdi-plus"
-          aria-label="Tạo ca bệnh mới"
-          title="Tạo ca bệnh mới"
+          :aria-label="tr('Tạo ca bệnh mới')"
+          :title="tr('Tạo ca bệnh mới')"
         >
-          <span class="create-case-label">Tạo ca</span>
+          <span class="create-case-label">{{ tr('Tạo ca') }}</span>
         </v-btn>
         <v-btn
           v-if="canAccessAdmin"
@@ -111,10 +95,10 @@ const handleLogout = async () => {
           class="admin-button"
           icon="mdi-shield-crown"
           variant="text"
-          color="warning"
+          color="#ffb74d"
           size="small"
-          title="Quản trị thư viện"
-          aria-label="Quản trị thư viện"
+          :title="tr('Quản trị thư viện')"
+          :aria-label="tr('Quản trị thư viện')"
         />
         <v-menu>
           <template #activator="{ props }">
@@ -131,15 +115,15 @@ const handleLogout = async () => {
               v-if="canCreateCase && isLibrary"
               to="/cases/new"
               prepend-icon="mdi-plus-circle"
-              title="Tạo ca bệnh mới"
+              :title="tr('Tạo ca bệnh mới')"
             />
-            <v-list-item v-if="canAccessAdmin" to="/admin" prepend-icon="mdi-shield-crown" title="Quản trị" />
+            <v-list-item v-if="canAccessAdmin" to="/admin" prepend-icon="mdi-shield-crown" :title="tr('Quản trị')" />
             <v-list-item
               prepend-icon="mdi-translate"
-              :title="english ? 'Chuyển sang tiếng Việt' : 'Switch to English'"
+              :title="english ? tr('Chuyển sang tiếng Việt') : 'Switch to English'"
               @click="changeLanguage"
             />
-            <v-list-item prepend-icon="mdi-logout" title="Đăng xuất" @click="handleLogout" />
+            <v-list-item prepend-icon="mdi-logout" :title="tr('Đăng xuất')" @click="handleLogout" />
           </v-list>
         </v-menu>
         <v-btn
@@ -148,14 +132,14 @@ const handleLogout = async () => {
           variant="text"
           color="white"
           size="small"
-          title="Mở điều hướng"
-          aria-label="Mở điều hướng"
+          :title="tr('Mở điều hướng')"
+          :aria-label="tr('Mở điều hướng')"
           :aria-expanded="mobileMenuOpen"
           @click="mobileMenuOpen = !mobileMenuOpen"
         />
       </div>
 
-      <nav v-if="mobileMenuOpen" class="mobile-nav" aria-label="Điều hướng di động" @keydown.esc="mobileMenuOpen = false">
+      <nav v-if="mobileMenuOpen" class="mobile-nav" :aria-label="tr('Điều hướng di động')" @keydown.esc="mobileMenuOpen = false">
         <NuxtLink
           v-if="canCreateCase && isLibrary"
           to="/cases/new"
@@ -163,7 +147,7 @@ const handleLogout = async () => {
           @click="mobileMenuOpen = false"
         >
           <v-icon size="18">mdi-plus-circle</v-icon>
-          Tạo ca bệnh mới
+          {{ tr('Tạo ca bệnh mới') }}
         </NuxtLink>
         <NuxtLink
           v-for="item in navItems"
@@ -174,7 +158,7 @@ const handleLogout = async () => {
           @click="mobileMenuOpen = false"
         >
           <v-icon size="18">{{ item.icon }}</v-icon>
-          {{ item.title }}
+          {{ tr(item.title) }}
         </NuxtLink>
       </nav>
     </header>
@@ -184,8 +168,8 @@ const handleLogout = async () => {
     </main>
 
     <footer v-if="!embedded && !isWorkspace" class="library-footer">
-      <span>PathologyLib · Không gian học tập GPB</span>
-      <span>Chỉ dùng cho học tập, không thay thế chẩn đoán chuyên khoa.</span>
+      <span>{{ tr('PathologyLib · Không gian học tập GPB') }}</span>
+      <span>{{ tr('Chỉ dùng cho học tập, không thay thế chẩn đoán chuyên khoa.') }}</span>
     </footer>
   </div>
 </template>
@@ -260,7 +244,7 @@ const handleLogout = async () => {
 .brand-copy small {
   margin-top: 4px;
   color: #b9cad4;
-  font-size: 0.72rem;
+  font-size: .75rem;
 }
 
 .desktop-nav {

@@ -5,16 +5,27 @@ import { useAuth } from '~/composables/useAuth'
 
 const router = useRouter()
 const route = useRoute()
-const { signInWithPassword, signUp, user } = useAuth()
+const { signInWithPassword, signUp, requestPasswordReset, updatePassword, user } = useAuth()
 
-const isLogin = ref(true)
+type Mode = 'login' | 'signup' | 'forgot' | 'reset'
+const recovery = useState<'' | 'ready' | 'expired'>('password-recovery', () => '')
+const mode = ref<Mode>(recovery.value === 'ready' ? 'reset' : recovery.value === 'expired' ? 'forgot' : 'login')
+const modeText: Record<Mode, { title: string; intro: string; button: string; icon: string }> = {
+  login: { title: 'Đăng nhập hệ thống', intro: 'Truy cập không gian học tập và tra cứu tích hợp.', button: 'Đăng nhập', icon: 'mdi-login' },
+  signup: { title: 'Tạo tài khoản mới', intro: 'Đăng ký tài khoản để bắt đầu sử dụng hệ thống.', button: 'Tạo tài khoản', icon: 'mdi-account-plus-outline' },
+  forgot: { title: 'Quên mật khẩu', intro: 'Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.', button: 'Gửi liên kết', icon: 'mdi-email-fast-outline' },
+  reset: { title: 'Đặt mật khẩu mới', intro: 'Chọn mật khẩu mới cho tài khoản của bạn.', button: 'Lưu mật khẩu mới', icon: 'mdi-lock-reset' },
+}
+// Both sign-up and reset set a password, so both show the rules and the second field.
+const setsPassword = computed(() => mode.value === 'signup' || mode.value === 'reset')
+useHead({ title: () => `${modeText[mode.value].title} · PathologyLib` })
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const isLoading = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref(recovery.value === 'expired' ? 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Hãy gửi lại liên kết mới.' : '')
 
 // Read once: the query is gone as soon as the first redirect leaves this page.
 const requestedPath = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
@@ -54,35 +65,40 @@ const diagnosticPanels = [
   },
 ]
 
-const toggleMode = () => {
-  isLogin.value = !isLogin.value
+const setMode = (value: Mode) => {
+  mode.value = value
   errorMessage.value = ''
   password.value = ''
   confirmPassword.value = ''
 }
 
-const signInErrorMessage = (error: any) => {
+const authErrorMessage = (error: any) => {
   if (error?.code === 'email_not_confirmed') return 'Email chưa được xác nhận. Vui lòng mở thư xác nhận trong hộp thư của bạn.'
   if (error?.code === 'invalid_credentials') return 'Email hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.'
+  if (error?.code === 'same_password') return 'Mật khẩu mới phải khác mật khẩu cũ.'
+  if (error?.name === 'AuthSessionMissingError') return 'Phiên đặt lại mật khẩu đã hết hạn. Hãy tải lại trang và gửi lại liên kết mới.'
   if (error?.status === 429) return 'Bạn đã thử quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.'
   if (error?.name === 'AuthRetryableFetchError') return 'Không kết nối được máy chủ. Vui lòng kiểm tra mạng rồi thử lại.'
+  if (mode.value === 'signup') return error?.message || 'Không thể tạo tài khoản lúc này.'
+  if (mode.value === 'forgot') return 'Không gửi được liên kết lúc này. Vui lòng thử lại sau.'
+  if (mode.value === 'reset') return 'Không đổi được mật khẩu lúc này. Vui lòng thử lại sau.'
   return 'Không thể đăng nhập lúc này. Vui lòng thử lại sau.'
 }
 
 const handleSubmit = async () => {
   errorMessage.value = ''
 
-  if (!isEmailValid.value) {
+  if (mode.value !== 'reset' && !isEmailValid.value) {
     errorMessage.value = 'Vui lòng nhập địa chỉ email hợp lệ.'
     return
   }
 
-  if (!password.value) {
+  if (mode.value !== 'forgot' && !password.value) {
     errorMessage.value = 'Vui lòng nhập mật khẩu.'
     return
   }
 
-  if (!isLogin.value && (!isPasswordValid.value || !passwordsMatch.value)) {
+  if (setsPassword.value && (!isPasswordValid.value || !passwordsMatch.value)) {
     errorMessage.value = !passwordsMatch.value
       ? 'Mật khẩu xác nhận chưa trùng khớp.'
       : 'Mật khẩu chưa đáp ứng đủ các yêu cầu bảo mật.'
@@ -92,21 +108,26 @@ const handleSubmit = async () => {
   isLoading.value = true
 
   try {
-    if (isLogin.value) {
+    if (mode.value === 'login') {
       await signInWithPassword(email.value, password.value)
       await router.push(redirectTarget)
-    } else {
+    } else if (mode.value === 'signup') {
       await signUp(email.value, password.value)
+      setMode('login')
       errorMessage.value = 'Tài khoản đã được tạo. Vui lòng kiểm tra email xác nhận trước khi đăng nhập.'
-      isLogin.value = true
-      password.value = ''
-      confirmPassword.value = ''
+    } else if (mode.value === 'forgot') {
+      await requestPasswordReset(email.value)
+      setMode('login')
+      // The same answer for every address: it must not tell which ones have an account.
+      errorMessage.value = 'Nếu email này đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu trong ít phút.'
+    } else {
+      await updatePassword(password.value)
+      recovery.value = ''
+      await router.push('/')
     }
   } catch (error: any) {
     console.error('Auth error:', error)
-    errorMessage.value = isLogin.value
-      ? signInErrorMessage(error)
-      : error?.message || 'Không thể tạo tài khoản lúc này.'
+    errorMessage.value = authErrorMessage(error)
   } finally {
     isLoading.value = false
   }
@@ -114,7 +135,7 @@ const handleSubmit = async () => {
 
 // Covers both a fresh sign-in and a saved session restored after this page opens.
 watch(user, (value) => {
-  if (value) void router.push(redirectTarget)
+  if (value && mode.value !== 'reset') void router.push(redirectTarget)
 }, { immediate: true })
 </script>
 
@@ -197,13 +218,13 @@ watch(user, (value) => {
 
         <div class="auth-copy">
           <span class="auth-kicker">TÀI KHOẢN CHUYÊN MÔN</span>
-          <h2>{{ isLogin ? 'Đăng nhập hệ thống' : 'Tạo tài khoản mới' }}</h2>
-          <p>{{ isLogin ? 'Truy cập không gian học tập và tra cứu tích hợp.' : 'Đăng ký tài khoản để bắt đầu sử dụng hệ thống.' }}</p>
+          <h2>{{ modeText[mode].title }}</h2>
+          <p>{{ modeText[mode].intro }}</p>
         </div>
 
         <form class="auth-form" @submit.prevent="handleSubmit">
-          <label class="field-label" for="email">Email</label>
-          <div class="input-shell">
+          <label v-if="mode !== 'reset'" class="field-label" for="email">Email</label>
+          <div v-if="mode !== 'reset'" class="input-shell">
             <v-icon icon="mdi-email-outline" size="19" />
             <input
               id="email"
@@ -216,14 +237,14 @@ watch(user, (value) => {
             >
           </div>
 
-          <label class="field-label" for="password">Mật khẩu</label>
-          <div class="input-shell">
+          <label v-if="mode !== 'forgot'" class="field-label" for="password">{{ mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu' }}</label>
+          <div v-if="mode !== 'forgot'" class="input-shell">
             <v-icon icon="mdi-lock-outline" size="19" />
             <input
               id="password"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
-              :autocomplete="isLogin ? 'current-password' : 'new-password'"
+              :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
               placeholder="Nhập mật khẩu"
               :disabled="isLoading"
               required
@@ -239,7 +260,9 @@ watch(user, (value) => {
             </button>
           </div>
 
-          <template v-if="!isLogin">
+          <button v-if="mode === 'login'" class="forgot-button" type="button" :disabled="isLoading" @click="setMode('forgot')">Quên mật khẩu?</button>
+
+          <template v-if="setsPassword">
             <label class="field-label" for="confirmPassword">Xác nhận mật khẩu</label>
             <div class="input-shell">
               <v-icon icon="mdi-lock-check-outline" size="19" />
@@ -275,13 +298,13 @@ watch(user, (value) => {
 
           <button class="submit-button" type="submit" :disabled="isLoading">
             <span v-if="isLoading" class="loading-ring" aria-hidden="true"></span>
-            <v-icon v-else :icon="isLogin ? 'mdi-login' : 'mdi-account-plus-outline'" size="19" />
-            <span>{{ isLoading ? 'Đang xác thực...' : (isLogin ? 'Đăng nhập' : 'Tạo tài khoản') }}</span>
+            <v-icon v-else :icon="modeText[mode].icon" size="19" />
+            <span>{{ isLoading ? 'Đang xử lý...' : modeText[mode].button }}</span>
           </button>
         </form>
 
-        <button class="mode-button" type="button" :disabled="isLoading" @click="toggleMode">
-          {{ isLogin ? 'Chưa có tài khoản? Đăng ký' : 'Đã có tài khoản? Đăng nhập' }}
+        <button v-if="mode !== 'reset'" class="mode-button" type="button" :disabled="isLoading" @click="setMode(mode === 'login' ? 'signup' : 'login')">
+          {{ mode === 'login' ? 'Chưa có tài khoản? Đăng ký' : mode === 'signup' ? 'Đã có tài khoản? Đăng nhập' : 'Quay lại đăng nhập' }}
         </button>
 
         <div class="security-note">
@@ -353,7 +376,7 @@ watch(user, (value) => {
 
 .scene-heading { position: relative; z-index: 3; max-width: 530px; }
 .scene-kicker,
-.auth-kicker { color: var(--cyan); font-size: .7rem; font-weight: 800; letter-spacing: 0; }
+.auth-kicker { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: 0; }
 .scene-heading h1 { margin: 9px 0 12px; color: #fff; font: 750 clamp(2rem, 3.1vw, 3.25rem)/1.06 var(--font-body); letter-spacing: 0; }
 .scene-heading p { max-width: 510px; margin: 0; color: #a9c7d0; font-size: .92rem; line-height: 1.65; }
 
@@ -379,7 +402,7 @@ watch(user, (value) => {
   border-radius: 50%;
   box-shadow: 0 0 34px rgba(45, 205, 225, .17);
 }
-.microscope-hub span { position: absolute; bottom: 18px; color: #a9eff6; font-size: .57rem; font-weight: 800; letter-spacing: 0; }
+.microscope-hub span { position: absolute; bottom: 18px; color: #a9eff6; font-size: .75rem; font-weight: 800; letter-spacing: 0; }
 
 .diagnostic-panel {
   position: absolute;
@@ -393,23 +416,23 @@ watch(user, (value) => {
 }
 .image-panel { width: 168px; height: 126px; }
 .image-panel img { width: 100%; height: 94px; display: block; object-fit: cover; filter: saturate(.86) contrast(1.06); }
-.panel-caption { height: 31px; padding: 0 9px; display: flex; align-items: center; gap: 7px; color: #b9eaf0; font-size: .62rem; font-weight: 700; }
+.panel-caption { height: 31px; padding: 0 9px; display: flex; align-items: center; gap: 7px; color: #b9eaf0; font-size: .75rem; font-weight: 700; }
 .panel-histology { left: 0; top: 38px; --panel-delay: -1s; }
 .panel-cytology { right: 4px; bottom: 26px; --panel-delay: -4s; }
 
 .metric-panel { right: 0; top: 18px; width: 174px; height: 118px; padding: 12px; }
-.metric-header { display: flex; align-items: center; gap: 7px; color: #76e7f1; font-size: .58rem; font-weight: 800; }
+.metric-header { display: flex; align-items: center; gap: 7px; color: #76e7f1; font-size: .75rem; font-weight: 800; }
 .metric-bars { height: 53px; margin: 9px 0 6px; display: flex; align-items: flex-end; gap: 8px; border-bottom: 1px solid #1a596a; }
 .metric-bars span { width: 12px; background: #25bfd2; animation: metricPulse 2.8s ease-in-out infinite alternate; }
 .metric-bars span:nth-child(2n) { animation-delay: -.8s; background: #d0a92d; }
-.metric-panel small { color: #7fa8b3; font-size: .53rem; }
+.metric-panel small { color: #7fa8b3; font-size: .75rem; }
 
 .sequence-panel { left: 7px; bottom: 20px; width: 190px; min-height: 84px; padding: 13px; display: flex; align-items: center; gap: 11px; color: var(--cyan); }
 .sequence-panel div { display: grid; gap: 5px; }
-.sequence-panel strong { color: #d9f7fa; font-size: .58rem; letter-spacing: 0; }
-.sequence-panel span { color: #7fb8c3; font-size: .56rem; }
+.sequence-panel strong { color: #d9f7fa; font-size: .75rem; letter-spacing: 0; }
+.sequence-panel span { color: #7fb8c3; font-size: .75rem; }
 
-.scene-status { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 20px; color: #729ba6; font-size: .68rem; }
+.scene-status { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 20px; color: #729ba6; font-size: .75rem; }
 .scene-status span:first-child { color: #b6dbe1; }
 .scene-status i { width: 7px; height: 7px; display: inline-block; margin-right: 6px; border-radius: 50%; background: #42d878; box-shadow: 0 0 10px rgba(66, 216, 120, .7); }
 
@@ -424,7 +447,7 @@ watch(user, (value) => {
 .brand-mark { width: 48px; height: 48px; display: grid; place-items: center; color: #04212c; background: var(--cyan); border-radius: 5px; }
 .brand-lockup div:last-child { display: grid; gap: 2px; }
 .brand-lockup strong { color: #fff; font: 800 1.05rem var(--font-body); letter-spacing: 0; }
-.brand-lockup span { color: #82aab4; font-size: .62rem; font-weight: 700; letter-spacing: 0; }
+.brand-lockup span { color: #82aab4; font-size: .75rem; font-weight: 700; letter-spacing: 0; }
 
 .auth-copy { margin-top: 72px; }
 .auth-copy h2 { margin: 9px 0 8px; color: #fff; font: 750 2rem/1.12 var(--font-body); letter-spacing: 0; }
@@ -441,7 +464,7 @@ watch(user, (value) => {
 .icon-button:hover { color: #fff; }
 
 .password-rules { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.password-rules span { display: flex; align-items: center; gap: 5px; color: #718f97; font-size: .65rem; }
+.password-rules span { display: flex; align-items: center; gap: 5px; color: #718f97; font-size: .75rem; }
 .password-rules span.passed { color: #55d58a; }
 .form-message { margin: 14px 0 0; padding: 10px 12px; color: #ffb9bd; background: #351a22; border-left: 3px solid #ef6670; font-size: .75rem; line-height: 1.45; }
 
@@ -451,10 +474,11 @@ watch(user, (value) => {
 .loading-ring { width: 18px; height: 18px; border: 2px solid rgba(3, 31, 41, .25); border-top-color: #03232d; border-radius: 50%; animation: orbitSpin .7s linear infinite; }
 
 .mode-button { align-self: center; margin-top: 19px; color: #79cdd7; background: transparent; border: 0; font: 650 .75rem var(--font-body); cursor: pointer; }
-.mode-button:hover { color: #fff; }
-.security-note { margin-top: auto; padding-top: 32px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #668b95; font-size: .66rem; }
+.mode-button:hover, .forgot-button:hover { color: #fff; }
+.forgot-button { align-self: flex-end; margin-top: 10px; color: #79cdd7; background: transparent; border: 0; font: 650 .8rem var(--font-body); cursor: pointer; }
+.security-note { margin-top: auto; padding-top: 32px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #668b95; font-size: .75rem; }
 
-.login-footer { position: absolute; z-index: 2; right: 28px; bottom: 20px; left: 28px; display: flex; justify-content: space-between; color: #547681; font-size: .62rem; letter-spacing: 0; }
+.login-footer { position: absolute; z-index: 2; right: 28px; bottom: 20px; left: 28px; display: flex; justify-content: space-between; color: #547681; font-size: .75rem; letter-spacing: 0; }
 
 @keyframes orbitSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 @keyframes orbitSpinReverse { to { transform: translate(-50%, -50%) rotate(-360deg); } }
@@ -500,12 +524,12 @@ watch(user, (value) => {
   .microscope-hub span { display: none; }
   .panel-histology { top: 14px; width: 110px; height: 86px; }
   .panel-histology img { height: 58px; }
-  .panel-histology .panel-caption { height: 27px; padding: 0 6px; font-size: .5rem; }
+  .panel-histology .panel-caption { height: 27px; padding: 0 6px; font-size: .75rem; }
   .panel-cytology, .metric-panel { display: none; }
   .sequence-panel { left: auto; right: 0; bottom: 9px; width: 132px; min-height: 62px; padding: 8px; }
   .sequence-panel :deep(.v-icon) { font-size: 32px !important; }
   .sequence-panel span { display: none; }
-  .scene-status { font-size: .57rem; }
+  .scene-status { font-size: .75rem; }
   .scene-status span:last-child { display: none; }
   .auth-panel { padding: 30px 22px 28px; }
   .auth-copy { margin-top: 32px; }

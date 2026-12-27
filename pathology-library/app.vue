@@ -1,9 +1,43 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useAuth } from './composables/useAuth'
 
 const { init } = useAuth()
-onMounted(() => init())
+const { english, tr, restoreLanguage } = useLibraryLanguage()
+onMounted(() => {
+  restoreLanguage()
+  void init()
+})
+
+const route = useRoute()
+const pageTitles: Record<string, string> = {
+  '/': 'Trang chủ',
+  '/library': 'Thư viện mô bệnh học',
+  '/atlas': 'Atlas GPB',
+  '/hmmd': 'Thư viện HMMD',
+  '/icdo': 'Tra cứu ICD-O',
+  '/search': 'Tra cứu liên thông',
+  '/workspace': 'Đa nhiệm',
+  '/cases/new': 'Tạo ca bệnh mới',
+  '/admin': 'Tổng quan quản trị',
+  '/admin/cases': 'Quản lý ca bệnh',
+  '/admin/review': 'Duyệt ca bệnh',
+  '/admin/catalogs': 'Danh mục',
+  '/admin/users': 'Người dùng',
+  '/reviewer/queue': 'Hàng đợi duyệt bài',
+}
+const atlasTitles: Record<string, string> = { who: 'Danh mục WHO', images: 'Kho ảnh', morphology: 'Tìm theo hình thái' }
+// Sign-in and administration have no English version.
+const vietnameseOnly = computed(() => /^\/(login|admin|reviewer|cases\/new)/.test(route.path))
+// The login and case pages set their own title.
+useHead({
+  htmlAttrs: { lang: computed(() => english.value && !vietnameseOnly.value ? 'en' : 'vi') },
+  title: () => {
+    const title = (route.path === '/atlas' && atlasTitles[String(route.query.view)]) || pageTitles[route.path.replace(/(.)\/$/, '$1')]
+    if (!title) return 'PathologyLib'
+    return `${vietnameseOnly.value ? title : tr(title)} · PathologyLib`
+  },
+})
 </script>
 
 <template>
@@ -51,6 +85,15 @@ h6 {
   font-family: var(--font-heading);
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+/* Vuetify's own sizes and tints are too small or too pale to read here. */
+.v-chip.v-chip--size-x-small {
+  font-size: 0.75rem;
+}
+
+.v-label.v-field-label {
+  opacity: 0.8;
 }
 
 /* Custom scrollbar */

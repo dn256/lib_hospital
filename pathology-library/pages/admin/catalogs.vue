@@ -278,14 +278,14 @@ const dialogTitle = computed(() => {
                             <td>{{ item.name }}</td>
                             <td v-if="activeTab === 'diagnoses'">
                                 <code v-if="item.icdo_code">{{ item.icdo_code }}</code>
-                                <span v-else class="text-grey">-</span>
+                                <span v-else class="text-grey-darken-2">-</span>
                             </td>
                             <td v-if="activeTab !== 'tags'">
                                 <span v-if="item.parent_id">{{ parentName(item.parent_id) }}</span>
-                                <span v-else class="text-grey">-</span>
+                                <span v-else class="text-grey-darken-2">-</span>
                             </td>
                             <td v-if="activeTab === 'organs'">
-                                <v-chip :color="item.is_active ? 'success' : 'grey'" size="small" variant="tonal">
+                                <v-chip :color="item.is_active ? 'success' : 'blue-grey-darken-2'" size="small" variant="tonal">
                                     {{ item.is_active ? 'Đang dùng' : 'Đã tắt' }}
                                 </v-chip>
                             </td>
@@ -304,7 +304,7 @@ const dialogTitle = computed(() => {
                         </tr>
                         <tr v-if="filteredItems.length === 0">
                             <td :colspan="activeTab === 'tags' ? 3 : activeTab === 'diagnoses' ? 5 : 5"
-                                class="text-center py-8 text-grey">
+                                class="text-center py-8 text-grey-darken-2">
                                 {{ searchKeyword ? 'Không tìm thấy mục nào' : 'Chưa có dữ liệu' }}
                             </td>
                         </tr>

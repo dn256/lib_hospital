@@ -1,5 +1,6 @@
 import { useState } from "nuxt/app"
 import { useSupabaseClient } from "./useSupabaseClient"
+import { useVietnameseFilter } from "./useVietnameseFilter"
 
 const cleanName = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ')
 export const isSameCatalogName = (a: string, b: string) =>
@@ -7,6 +8,7 @@ export const isSameCatalogName = (a: string, b: string) =>
 
 export const useCatalogs = () => {
     const supabase = useSupabaseClient()
+    const { removeDiacritics } = useVietnameseFilter()
 
     const organs = useState<any[]>('organs', () => [])
     const diagnoses = useState<any[]>('diagnoses', () => [])
@@ -51,27 +53,26 @@ export const useCatalogs = () => {
     }
 
     // A combobox gives an id, an item, or the text of a diagnosis typed by hand.
-    // Create a diagnosis only when no other has that name.
+    // Create a diagnosis only when no other has that name and the user confirms it.
     const resolveDiagnosisId = async (value: unknown): Promise<number | null> => {
         if (value && typeof value === 'object') return (value as { id: number }).id
         if (typeof value !== 'string') return (value as number | undefined) ?? null
         const name = cleanName(value)
         if (!name) return null
 
-        const known = diagnoses.value.find(diagnosis => isSameCatalogName(diagnosis.name, name))
+        const sameName = () => diagnoses.value.find(diagnosis => isSameCatalogName(diagnosis.name, name))
+        // The list in this tab may be out of date or still loading.
+        if (!sameName()) await loadAll()
+        const known = sameName()
         if (known) return known.id
 
-        // The list in this tab may be out of date or still loading.
-        const { data, error } = await supabase
-            .from('diagnoses')
-            .select('id,name,parent_id,icdo_code')
-            .ilike('name', name.replace(/[\\%_]/g, '\\$&'))
-            .order('id')
-            .limit(1)
-        if (error) throw error
-        if (data?.[0]) {
-            diagnoses.value.push(data[0])
-            return data[0].id
+        const plain = (text: string) => removeDiacritics(cleanName(text)).toLowerCase()
+        const similar = diagnoses.value.find(diagnosis => plain(diagnosis.name) === plain(name))
+        if (similar && window.confirm(`Đã có chẩn đoán “${similar.name}”, chỉ khác dấu so với “${name}”. Dùng chẩn đoán đã có?`)) {
+            return similar.id
+        }
+        if (!window.confirm(`Tạo chẩn đoán mới “${name}”?`)) {
+            throw new Error('Chưa lưu. Vui lòng chọn một chẩn đoán trong danh sách.')
         }
         return await addDiagnosis(name)
     }

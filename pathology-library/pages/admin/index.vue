@@ -196,7 +196,7 @@ const quickActions = [
 }
 
 .welcome-text strong {
-    color: #c9a227;
+    color: #e3c050;
 }
 
 /* Stat Cards */
@@ -255,7 +255,7 @@ const quickActions = [
 
 .view-all-link {
     font-size: 0.85rem;
-    color: #3498db;
+    color: #1d6fa5;
     text-decoration: none;
     display: flex;
     align-items: center;
@@ -344,7 +344,7 @@ const quickActions = [
 
 .case-date {
     font-size: 0.75rem;
-    color: #888;
+    color: #5f6368;
 }
 
 .case-action {
@@ -360,7 +360,7 @@ const quickActions = [
 .empty-state {
     text-align: center;
     padding: 2rem;
-    color: #888;
+    color: #5f6368;
 }
 
 .empty-state p {
