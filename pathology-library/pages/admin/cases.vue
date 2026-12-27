@@ -125,7 +125,7 @@ const handleFilterChange = () => {
 }
 
 const handleDelete = async (c: any) => {
-    if (!confirm(`Xóa case "${c.case_id?.substring(0, 8)}..."?\nHành động này không thể hoàn tác!`)) return
+    if (!confirm(`Xóa case "${c.case_id?.substring(0, 8)}..."?\nMọi phiên bản của ca, kể cả bản đang công khai, sẽ bị xóa và không thể hoàn tác!`)) return
     try {
         await deleteCase(c.case_id)
         await loadCases()
