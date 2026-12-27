@@ -6,7 +6,7 @@ import { usePermissions } from '~/composables/usePermissions'
 definePageMeta({ middleware: 'auth' })
 
 const { search, approvePublish, archive } = useCases()
-const { isEditor } = usePermissions()
+const { canReviewCase } = usePermissions()
 
 const rows = ref<any[]>([])
 const loading = ref(false)
@@ -75,14 +75,17 @@ const onArchive = async (versionId: string) => {
                 <tr v-for="r in rows" :key="r.version_id">
                     <td>
                         <NuxtLink :to="`/cases/${r.version_id}`" target="_blank">{{ r.case_id }}</NuxtLink>
-                        <div class="version-tag">v{{ r.version }}</div>
+                        <div class="version-tag">v{{ r.version_no }}</div>
                     </td>
                     <td>{{ r.microscopic_description?.substring(0, 100) }}...</td>
                     <td>{{ new Date(r.updated_at).toLocaleDateString() }}</td>
                     <td class="actions">
-                        <button @click="onApprove(r.version_id)" class="btn btn-approve">Duyệt & Xuất bản</button>
-                        <button @click="onArchive(r.version_id)" class="btn btn-reject">Từ chối</button>
-                        <NuxtLink v-if="isEditor" :to="`/cases/${r.version_id}?edit=true`" class="btn btn-edit">Sửa</NuxtLink>
+                        <template v-if="canReviewCase">
+                            <button @click="onApprove(r.version_id)" class="btn btn-approve">Duyệt & Xuất bản</button>
+                            <button @click="onArchive(r.version_id)" class="btn btn-reject">Từ chối</button>
+                            <NuxtLink :to="`/cases/${r.version_id}?edit=true`" class="btn btn-edit">Sửa</NuxtLink>
+                        </template>
+                        <span v-else>Chờ người duyệt</span>
                     </td>
                 </tr>
                 <tr v-if="rows.length === 0">

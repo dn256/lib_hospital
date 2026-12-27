@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { useCases } from '~/composables/useCases'
-import { useSupabaseClient } from '~/composables/useSupabaseClient'
 import { usePermissions } from '~/composables/usePermissions'
 
 definePageMeta({
@@ -9,9 +8,8 @@ definePageMeta({
     middleware: 'auth'
 })
 
-const { search } = useCases()
-const supabase = useSupabaseClient()
-const { isEditor, isReviewer, isAdmin } = usePermissions()
+const { search, approvePublish, publishNow, returnToDraft, submitForReview } = useCases()
+const { isEditor, isAdmin, canReviewCase } = usePermissions()
 
 // Tabs for different review states
 const activeTab = ref<'in_review' | 'draft'>('in_review')
@@ -119,38 +117,28 @@ const getDialogConfig = computed(() => {
     }
 })
 
+// Only this version changes: the case may also have a public one.
 const submitReview = async () => {
     if (!selectedCase.value) return
+    const { version_id: versionId, status } = selectedCase.value
 
     submitting.value = true
     try {
-        let newStatus: string
         switch (reviewAction.value) {
             case 'publish':
-                newStatus = 'published'
+                await (status === 'in_review' ? approvePublish(versionId) : publishNow(versionId))
                 break
             case 'submit_review':
-                newStatus = 'in_review'
+                await submitForReview(versionId)
                 break
             case 'reject':
-                newStatus = 'draft'
+                await returnToDraft(versionId, reviewComment.value)
                 break
         }
 
-        // Update case status
-        const { error } = await supabase
-            .from('case_versions')
-            .update({
-                status: newStatus,
-                updated_at: new Date().toISOString()
-            })
-            .eq('case_id', selectedCase.value.case_id)
-
-        if (error) throw error
-
         // Remove from list
         cases.value = cases.value.filter(
-            c => c.version_id !== selectedCase.value.version_id
+            c => c.version_id !== versionId
         )
 
         reviewDialog.value = false
@@ -252,7 +240,7 @@ const submitReview = async () => {
                     <v-spacer />
 
                     <!-- Actions for in_review status -->
-                    <template v-if="c.status === 'in_review'">
+                    <template v-if="c.status === 'in_review' && canReviewCase">
                         <v-btn variant="tonal" color="warning" size="small" @click="openReviewDialog(c, 'reject')">
                             <v-icon start size="18">mdi-undo</v-icon>
                             Trả lại
@@ -298,10 +286,8 @@ const submitReview = async () => {
                         <code>{{ selectedCase.case_id?.substring(0, 16) }}</code>
                     </div>
 
-                    <v-textarea v-model="reviewComment"
-                        :label="reviewAction === 'reject' ? 'Lý do trả lại *' : 'Ghi chú (tùy chọn)'"
-                        :placeholder="reviewAction === 'reject' ? 'Mô tả những gì cần sửa...' : 'Thêm ghi chú nếu cần...'"
-                        variant="outlined" rows="3" />
+                    <v-textarea v-if="reviewAction === 'reject'" v-model="reviewComment" label="Lý do trả lại *"
+                        placeholder="Mô tả những gì cần sửa..." variant="outlined" rows="3" />
 
                     <v-alert :type="getDialogConfig.alertType" variant="tonal" density="compact">
                         <span v-html="getDialogConfig.alert"></span>
@@ -310,7 +296,8 @@ const submitReview = async () => {
                 <v-card-actions>
                     <v-spacer />
                     <v-btn variant="text" @click="reviewDialog = false">Hủy</v-btn>
-                    <v-btn :color="getDialogConfig.color" variant="flat" :loading="submitting" @click="submitReview">
+                    <v-btn :color="getDialogConfig.color" variant="flat" :loading="submitting"
+                        :disabled="reviewAction === 'reject' && !reviewComment.trim()" @click="submitReview">
                         {{ getDialogConfig.buttonText }}
                     </v-btn>
                 </v-card-actions>
