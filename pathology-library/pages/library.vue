@@ -319,7 +319,7 @@ const listedRows = computed(() => (showResults.value ? rows.value : latestCases.
 // Preview dialog
 const previewDialog = ref(false);
 const previewCase = ref<any>(null);
-const copiedField = ref("");
+const previewLoading = ref(false);
 const previewNoteError = ref(false);
 let previewRequest = 0;
 
@@ -328,7 +328,7 @@ const openPreview = async (row: any) => {
   previewCase.value = { ...row };
   previewDialog.value = true;
   previewNoteError.value = false;
-  copiedField.value = "";
+  previewLoading.value = true;
 
   try {
     const { data, error } = await supabase
@@ -340,30 +340,26 @@ const openPreview = async (row: any) => {
     if (request === previewRequest) Object.assign(previewCase.value, data);
   } catch {
     if (request === previewRequest) previewNoteError.value = true;
+  } finally {
+    if (request === previewRequest) previewLoading.value = false;
   }
 };
 
-const copyText = async (text: string, field: string) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    copiedField.value = field;
-    setTimeout(() => {
-      copiedField.value = "";
-    }, 2000);
-  } catch (e) {
-    // Fallback
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    document.body.removeChild(textarea);
-    copiedField.value = field;
-    setTimeout(() => {
-      copiedField.value = "";
-    }, 2000);
-  }
+// The whole row opens the full text. Selecting text in it, or opening the title
+// in a new tab, keeps working as usual.
+const openRow = (event: MouseEvent, row: any) => {
+  const link = (event.target as HTMLElement).closest("a, button");
+  if (event.ctrlKey || event.metaKey || event.shiftKey || (link && !link.matches(".case-title"))) return;
+  if (!link && window.getSelection()?.toString()) return;
+  event.preventDefault();
+  void openPreview(row);
 };
+const previewText = computed(() => {
+  const item = previewCase.value;
+  if (!item) return "";
+  return [getDiagnosisName(item), item.microscopic_description, item.note]
+    .map(text => String(text || "").trim()).filter(Boolean).join("\n");
+});
 
 // Each card groups organs by their name in the organs catalog. A card without
 // names takes every organ that no other card lists, so no case is left out.
@@ -504,7 +500,7 @@ const latestCases = ref<any[]>([]);
             <button type="button" :class="{ active: browseAll && !selectedOrgans.length }" @click="showAllCases">
               <v-icon size="19">mdi-view-list-outline</v-icon>
               <span>{{ tr('Tất cả ca') }}</span>
-              <small>{{ totalCases ?? "–" }}</small>
+              <small>{{ totalCases?.toLocaleString("vi-VN") ?? "–" }}</small>
             </button>
           </li>
           <li v-for="(category, index) in featuredCategories" :key="category.title">
@@ -537,12 +533,12 @@ const latestCases = ref<any[]>([]);
         </v-alert>
 
         <ul v-if="!loading && !searchError && listedRows.length" class="case-list">
-          <li v-for="row in listedRows" :id="`case-${row.version_id}`" :key="row.version_id || row.id">
+          <li v-for="row in listedRows" :id="`case-${row.version_id}`" :key="row.version_id || row.id" @click="openRow($event, row)">
             <div class="case-text">
               <h3>
-                <NuxtLink :to="casePath(row.version_id)" @click="rememberCase(row.version_id)">
+                <a :href="casePath(row.version_id)" class="case-title" aria-haspopup="dialog">
                   {{ english && parts(row).english ? parts(row).english : parts(row).name }}
-                </NuxtLink>
+                </a>
               </h3>
               <p v-if="parts(row).english" class="case-english">{{ english ? parts(row).name : parts(row).english }}</p>
               <p v-if="row.microscopic_description" class="case-excerpt">{{ row.microscopic_description.slice(0, 320) }}</p>
@@ -552,7 +548,7 @@ const latestCases = ref<any[]>([]);
                 <span v-if="!showResults && row.updated_at"><v-icon size="16">mdi-calendar-outline</v-icon>{{ new Date(row.updated_at).toLocaleDateString('vi-VN') }}</span>
               </p>
             </div>
-            <v-btn variant="outlined" color="primary" size="small" @click="openPreview(row)">{{ tr('Xem nhanh') }}</v-btn>
+            <v-btn variant="outlined" color="primary" size="small" :to="casePath(row.version_id)" @click="rememberCase(row.version_id)">{{ tr('Mở trang ca') }}</v-btn>
           </li>
         </ul>
 
@@ -576,152 +572,34 @@ const latestCases = ref<any[]>([]);
       </section>
     </div>
 
-  <!-- Quick Preview Dialog -->
-  <v-dialog v-model="previewDialog" max-width="700" scrollable>
+  <!-- Full text of a case, ready to copy -->
+  <v-dialog v-model="previewDialog" max-width="860" scrollable>
     <v-card v-if="previewCase" class="preview-dialog">
       <v-card-title class="preview-title">
-        <div class="d-flex align-center gap-2">
-          <span>{{ tr('Xem nhanh') }}</span>
-        </div>
-        <v-btn
-          icon
-          variant="text"
-          size="small"
-          @click="previewDialog = false"
-        >
-          <v-icon>mdi-close</v-icon>
-        </v-btn>
+        <span>{{ getOrganName(previewCase) }}</span>
+        <v-btn icon="mdi-close" variant="text" size="small" :aria-label="tr('Đóng')" @click="previewDialog = false" />
       </v-card-title>
 
-      <v-card-text class="pa-6">
-        <!-- Organ -->
-        <div class="d-flex flex-wrap gap-2 mb-5 justify-space-between">
-          <v-chip color="teal-darken-3" variant="tonal" size="small">
-            <v-icon start size="14">mdi-human</v-icon>
-            {{ getOrganName(previewCase) }}
-          </v-chip>
-        </div>
-
-        <!-- Diagnosis -->
-        <div class="preview-section">
-          <div class="preview-section-header">
-            <div class="preview-label">
-              <v-icon size="16" class="mr-1">mdi-stethoscope</v-icon>
-              {{ tr('Chẩn đoán') }}
-            </div>
-            <v-btn
-              size="x-small"
-              variant="tonal"
-              :color="copiedField === 'diagnosis' ? 'success' : 'primary'"
-              @click="copyText(getDiagnosisName(previewCase), 'diagnosis')"
-            >
-              <v-icon start size="14">
-                {{
-                  copiedField === "diagnosis"
-                    ? "mdi-check"
-                    : "mdi-content-copy"
-                }}
-              </v-icon>
-              {{ copiedField === "diagnosis" ? tr('Đã sao chép') : tr('Sao chép') }}
-            </v-btn>
-          </div>
-          <div class="preview-content">
-            {{ getDiagnosisName(previewCase) }}
-          </div>
-        </div>
-
-        <!-- Microscopic Description -->
-        <div class="preview-section">
-          <div class="preview-section-header">
-            <div class="preview-label">
-              <v-icon size="16" class="mr-1">mdi-microscope</v-icon>
-              {{ tr('Mô tả vi thể') }}
-            </div>
-            <v-btn
-              size="x-small"
-              variant="tonal"
-              :color="copiedField === 'description' ? 'success' : 'primary'"
-              @click="
-                copyText(
-                  previewCase.microscopic_description || '',
-                  'description',
-                )
-              "
-            >
-              <v-icon start size="14">
-                {{
-                  copiedField === "description"
-                    ? "mdi-check"
-                    : "mdi-content-copy"
-                }}
-              </v-icon>
-              {{ copiedField === "description" ? tr('Đã sao chép') : tr('Sao chép') }}
-            </v-btn>
-          </div>
-          <div class="preview-content preview-description">
-            {{ previewCase.microscopic_description || tr('Không có mô tả') }}
-          </div>
-        </div>
-
-        <!-- Note -->
-        <div class="preview-section">
-          <div class="preview-section-header">
-            <div class="preview-label">
-              <v-icon size="16" class="mr-1">mdi-note</v-icon>
-              {{ tr('Ghi chú') }}
-            </div>
-            <v-btn
-              size="x-small"
-              variant="tonal"
-              :color="copiedField === 'note' ? 'success' : 'primary'"
-              @click="copyText(previewCase.note || '', 'note')"
-            >
-              <v-icon start size="14">
-                {{
-                  copiedField === "note" ? "mdi-check" : "mdi-content-copy"
-                }}
-              </v-icon>
-              {{ copiedField === "note" ? tr('Đã sao chép') : tr('Sao chép') }}
-            </v-btn>
-          </div>
-          <div class="preview-content preview-description">
-            {{ previewNoteError ? tr('Không thể tải ghi chú.') : previewCase.note || tr('Không có ghi chú') }}
-          </div>
-        </div>
+      <v-card-text class="preview-body">
+        <section class="preview-section">
+          <header><h3>{{ tr('Chẩn đoán') }}</h3><CopyButton :text="getDiagnosisName(previewCase)" /></header>
+          <p>{{ getDiagnosisName(previewCase) }}</p>
+        </section>
+        <section class="preview-section">
+          <header><h3>{{ tr('Mô tả vi thể') }}</h3><CopyButton :text="previewCase.microscopic_description || ''" /></header>
+          <p>{{ previewCase.microscopic_description || tr('Không có mô tả') }}</p>
+        </section>
+        <section class="preview-section">
+          <header><h3>{{ tr('Ghi chú') }}</h3><CopyButton v-if="previewCase.note" :text="previewCase.note" /></header>
+          <p>{{ previewLoading ? tr('Đang tải...') : previewNoteError ? tr('Không thể tải ghi chú.') : previewCase.note || tr('Không có ghi chú') }}</p>
+        </section>
       </v-card-text>
 
       <v-divider />
-      <v-card-actions class="pa-4">
-        <v-btn
-          variant="tonal"
-          size="small"
-          :color="copiedField === 'all' ? 'success' : 'secondary'"
-          @click="
-            copyText(
-              `${getDiagnosisName(previewCase)}\n${previewCase.microscopic_description || ''}\n${previewCase.note || ''}`,
-              'all',
-            )
-          "
-        >
-          <v-icon start size="16">
-            {{
-              copiedField === "all" ? "mdi-check-all" : "mdi-content-copy"
-            }}
-          </v-icon>
-          {{ copiedField === "all" ? tr('Đã sao chép') : tr('Sao chép tất cả') }}
-        </v-btn>
+      <v-card-actions class="preview-actions">
+        <CopyButton :text="previewText" :label="tr('Sao chép tất cả')" :disabled="previewLoading" variant="flat" />
         <v-spacer />
-        <v-btn variant="text" @click="previewDialog = false">{{ tr('Đóng') }}</v-btn>
-        <NuxtLink :to="casePath(previewCase.version_id)">
-          <v-btn
-            color="primary"
-            variant="flat"
-            @click="rememberCase(previewCase.version_id); previewDialog = false"
-          >
-            <v-icon start>mdi-arrow-right</v-icon>
-            {{ tr('Xem chi tiết') }}
-          </v-btn>
-        </NuxtLink>
+        <v-btn variant="text" color="primary" :to="casePath(previewCase.version_id)" @click="rememberCase(previewCase.version_id)">{{ tr('Mở trang ca') }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -750,7 +628,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .results-header .v-btn { align-self: center; margin-left: auto; }
 
 .case-list { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
-.case-list li { padding: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 24px; border-top: 1px solid var(--line); scroll-margin: 90px; }
+.case-list li { padding: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 24px; border-top: 1px solid var(--line); scroll-margin: 90px; cursor: pointer; }
+.case-list li:hover { background: #f6fafa; }
 .case-list li:first-child { border-top: 0; }
 .case-list .v-btn { font-size: .875rem; }
 .case-list h3 { margin: 0; font: 600 1.0625rem/1.45 var(--font-body); letter-spacing: 0; }
@@ -766,11 +645,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 .empty-state p { margin: 6px 0 16px; color: var(--ink-muted); }
 
 .preview-title { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); font: 700 1.2rem var(--font-heading); }
+.preview-body { padding: 18px 24px 4px !important; }
 .preview-section { margin-bottom: 20px; }
-.preview-section-header { padding-bottom: 6px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
-.preview-label { display: flex; align-items: center; color: var(--ink); font-size: .95rem; font-weight: 600; }
-.preview-content { padding: 12px 0 0; color: #22343d; font-size: 1rem; line-height: 1.7; user-select: text; }
-.preview-description { white-space: pre-wrap; }
+.preview-section header { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.preview-section h3 { margin: 0; color: var(--ink); font: 600 1rem var(--font-body); letter-spacing: 0; }
+.preview-section p { margin: 4px 0 0; color: #22343d; font-size: 1rem; line-height: 1.7; white-space: pre-wrap; }
+.preview-actions { padding: 12px 24px; }
 
 @media (max-width: 1100px) {
   .library-search { grid-template-columns: 1fr 1fr auto; }

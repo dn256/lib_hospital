@@ -117,6 +117,10 @@ const diagnosisName = computed(() => {
 // Shown in parts, but the stored text stays as it is and is quoted whole below.
 const title = computed(() => diagnosisParts(diagnosisName.value));
 const isSplit = computed(() => !!(title.value.english || title.value.icdo));
+const caseText = computed(() =>
+  [diagnosisName.value, caseDetail.value?.microscopic_description, caseDetail.value?.note]
+    .map(text => String(text || "").trim()).filter(Boolean).join("\n"),
+);
 const statusShown = computed(() => caseDetail.value?.status !== "published");
 const organCases = computed(() => ({
   path: "/library",
@@ -449,19 +453,20 @@ const toggleEdit = () => {
           <span v-if="statusShown" class="status-badge">{{ tr(caseStatusLabel(caseDetail.status)) }}</span>
           <h1>{{ english && title.english ? title.english : title.name }}</h1>
           <p v-if="title.english" class="case-english">{{ english ? title.name : title.english }}</p>
+          <CopyButton :text="caseText" :label="tr('Sao chép tất cả')" class="copy-all" />
 
           <section>
-            <h2>{{ tr('Mô tả vi thể') }}</h2>
+            <header><h2>{{ tr('Mô tả vi thể') }}</h2><CopyButton :text="caseDetail.microscopic_description || ''" variant="text" /></header>
             <div class="content">{{ caseDetail.microscopic_description || tr('Không có mô tả') }}</div>
           </section>
 
           <section v-if="isSplit">
-            <h2>{{ tr('Kết luận') }}</h2>
+            <header><h2>{{ tr('Kết luận') }}</h2><CopyButton :text="diagnosisName" variant="text" /></header>
             <div class="content">{{ diagnosisName }}</div>
           </section>
 
           <section v-if="caseDetail.note">
-            <h2>{{ tr('Ghi chú') }}</h2>
+            <header><h2>{{ tr('Ghi chú') }}</h2><CopyButton :text="caseDetail.note" variant="text" /></header>
             <div class="content">{{ caseDetail.note }}</div>
           </section>
         </article>
@@ -640,7 +645,9 @@ const toggleEdit = () => {
 .case-main h1 { margin: 0; color: var(--ink); font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.28; overflow-wrap: anywhere; }
 .case-english { margin: 6px 0 0; color: #3b5a69; font-size: 1.125rem; font-style: italic; line-height: 1.45; }
 .case-main section { margin-top: 30px; }
-.case-main h2 { margin: 0 0 8px; color: var(--ink); font-size: 1.3rem; }
+.copy-all { margin-top: 14px; }
+.case-main section header { margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.case-main h2 { margin: 0; color: var(--ink); font-size: 1.3rem; }
 .content { max-width: 74ch; color: #1f313a; font-size: 1.0625rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .case-side { display: grid; gap: 30px; }
