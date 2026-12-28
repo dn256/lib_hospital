@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { currentPathologyOutlinesUrl } from '~/utils/atlasSourceLinks'
 import { organTileStyle } from '~/utils/organTiles'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
@@ -256,16 +257,15 @@ const imageSourceFor = (item: any) => {
   return ''
 }
 
+/** Inflammation and infection entries have no page in the WHO tumour classification. */
+const isTumourEntry = (item: any) => item?.classification?.edition !== 'Not applicable'
 const whoUrlFor = (item: any) => item?.customWhoUrl
   || atlas.value?.whoLinks?.[item?.id]?.url
-  || item?.classification?.url
-  || chapterFor(item?.chapter).who
+  || (isTumourEntry(item) ? item?.classification?.url || chapterFor(item?.chapter).who : '')
   || ''
 
 const pathologyUrlFor = (item: any) => item?.customPathologyOutlinesUrl
-  || atlas.value?.pathologyOutlinesLinks?.[item?.id]
-  || chapterFor(item?.chapter).po
-  || ''
+  || currentPathologyOutlinesUrl(item?.id, atlas.value?.pathologyOutlinesLinks?.[item?.id] || chapterFor(item?.chapter).po)
 
 const markImageFailed = (id: string) => {
   failedImages.value = new Set([...failedImages.value, id])
@@ -321,6 +321,10 @@ const translate = (value: string) => {
   return translated
 }
 
+/** Wording for searches: also finds names that are shown in English only. */
+const searchTranslation = (value: string) => medicalVi.value?.translateDetailed?.(value)?.searchText || ''
+const isTranslated = (value: string) => translate(value).toLowerCase() !== String(value || '').toLowerCase()
+
 const whoVolumes = computed<any[]>(() => whoCatalog.value?.volumes || [])
 const whoEntries = computed<any[]>(() => whoCatalog.value?.entries || [])
 const whoAliasExpansions = computed(() => pathologyAliasExpansions(whoQuery.value))
@@ -328,10 +332,13 @@ const whoFiltered = computed(() => {
   const fieldsFor = (entry: any) => [
     entry.nameEn,
     translate(entry.nameEn),
+    searchTranslation(entry.nameEn),
     entry.sectionEn,
     translate(entry.sectionEn),
+    searchTranslation(entry.sectionEn),
     entry.groupEn,
     translate(entry.groupEn),
+    searchTranslation(entry.groupEn),
   ]
 
   return whoEntries.value
@@ -354,8 +361,10 @@ const webRelatedSearches = computed(() => pathologyRelatedQueries(imageQuery.val
 const webFieldsFor = (entry: any) => [
   entry.titleEn,
   translate(entry.titleEn),
+  searchTranslation(entry.titleEn),
   ...(entry.trailEn || []),
   ...(entry.trailEn || []).map(translate),
+  ...(entry.trailEn || []).map(searchTranslation),
   entry.organ,
   translate(entry.organ),
 ]
@@ -661,7 +670,7 @@ onMounted(async () => {
               <span>{{ volumeFor(entry.volumeId)?.nameVi }}</span>
               <small v-if="volumeFor(entry.volumeId)?.revision === 'Beta'">{{ tr('Chỉ mục bản beta') }}</small>
             </div>
-            <h3>{{ translate(entry.nameEn) }}</h3><p class="source-english">{{ entry.nameEn }}</p>
+            <h3>{{ translate(entry.nameEn) }}</h3><p v-if="isTranslated(entry.nameEn)" class="source-english">{{ entry.nameEn }}</p>
             <p>{{ translate(entry.sectionEn) }}</p>
             <a :href="entry.url" target="_blank" rel="noopener noreferrer">{{ tr('Mở đúng mục WHO') }} <v-icon size="15">mdi-open-in-new</v-icon></a>
           </article>
@@ -688,7 +697,7 @@ onMounted(async () => {
         <div class="source-grid">
           <article v-for="entry in visibleWebEntries" :key="entry.url" class="source-card image-source-card">
             <div class="source-card-top"><span>{{ translate(entry.organ) }}</span><small>{{ webUsingRelated ? tr('Liên quan') : '' }}</small></div>
-            <h3>{{ translate(entry.titleEn) }}</h3><p class="source-english">{{ entry.titleEn }}</p>
+            <h3>{{ translate(entry.titleEn) }}</h3><p v-if="isTranslated(entry.titleEn)" class="source-english">{{ entry.titleEn }}</p>
             <p>{{ (entry.trailEn || []).map(translate).join(' › ') }}</p>
             <a :href="entry.url" target="_blank" rel="noopener noreferrer">{{ tr('Mở gallery nguồn') }} <v-icon size="15">mdi-open-in-new</v-icon></a>
           </article>
