@@ -4,6 +4,8 @@ const VIETNAMESE = /[À-ỹĐđ]/
 // Grades, stages and scores stay in the name: only a disease name becomes the English line.
 const NOT_A_NAME = /[:<>%]|^(?:grade|stage|class|type|typ|low|high)\b/i
 
+const ICDO = /ICD-?O(?:-\d)?\s*:?\s*(\d{4,5})\s*\/\s*(\d)/gi
+
 const tidy = (text: string) => text
   .replace(/\s+/g, ' ')
   .replace(/\s+([.,;])/g, '$1')
@@ -29,15 +31,17 @@ const parentheses = (text: string) => {
  */
 export const diagnosisParts = (value: unknown): DiagnosisParts => {
   const full = String(value ?? '').trim()
-  const code = full.match(/ICD-?O(?:-\d)?\s*:?\s*(\d{4})\s*\/\s*(\d)/i)
-  let name = code ? full.replace(code[0], '') : full
+  const codes = [...full.matchAll(ICDO)].map(match => `${match[1]}/${match[2]}`)
+  const icdo = codes[0] ?? ''
+  // A second, different code stays in the name so that it is not lost.
+  let name = full.replace(ICDO, (text, code, behaviour) => `${code}/${behaviour}` === icdo ? '' : text)
   const english = parentheses(name)
     .filter(({ inner }) => !VIETNAMESE.test(inner) && !NOT_A_NAME.test(inner) && /[a-z]{6,}/i.test(inner))
     .pop()
   if (english) name = `${name.slice(0, english.start)} ${name.slice(english.end)}`
   name = tidy(name)
   if (!name) return { name: full, english: '', icdo: '' }
-  return { name, english: english?.inner ?? '', icdo: code ? `${code[1]}/${code[2]}` : '' }
+  return { name, english: english?.inner ?? '', icdo }
 }
 
 /** The part of the English name that other sources are likely to list. */
