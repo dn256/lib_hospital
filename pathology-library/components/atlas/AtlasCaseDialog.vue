@@ -91,34 +91,32 @@ defineEmits<{
 
         <article class="learning-section">
           <header>
-            <span class="section-number">01</span>
             <div><h3>{{ tr('Đặc điểm vi thể') }}</h3><p>Microscopic features</p></div>
           </header>
           <div class="bilingual-grid">
-            <div><small>{{ tr('TIẾNG VIỆT') }}</small><ul><li v-for="line in item.micro || []" :key="line">{{ line }}</li></ul></div>
-            <div><small>ENGLISH</small><ul><li v-for="line in item.learningEn?.micro || []" :key="line">{{ line }}</li></ul></div>
+            <div><small>{{ tr('Tiếng Việt') }}</small><ul><li v-for="line in item.micro || []" :key="line">{{ line }}</li></ul></div>
+            <div><small>English</small><ul><li v-for="line in item.learningEn?.micro || []" :key="line">{{ line }}</li></ul></div>
           </div>
         </article>
 
         <article class="learning-section">
           <header>
-            <span class="section-number">02</span>
             <div><h3>{{ tr('Gợi ý báo cáo') }}</h3><p>Reporting checklist</p></div>
           </header>
           <div class="bilingual-grid">
-            <div><small>{{ tr('TIẾNG VIỆT') }}</small><ul><li v-for="line in item.report || []" :key="line">{{ line }}</li></ul></div>
-            <div><small>ENGLISH</small><ul><li v-for="line in item.learningEn?.report || []" :key="line">{{ line }}</li></ul></div>
+            <div><small>{{ tr('Tiếng Việt') }}</small><ul><li v-for="line in item.report || []" :key="line">{{ line }}</li></ul></div>
+            <div><small>English</small><ul><li v-for="line in item.learningEn?.report || []" :key="line">{{ line }}</li></ul></div>
           </div>
         </article>
 
         <div class="memory-grid">
           <article class="memory-panel">
             <v-icon>mdi-lightbulb-on-outline</v-icon>
-            <div><small>{{ tr('ĐIỂM GHI NHỚ / MEMORY POINT') }}</small><strong>{{ item.memory }}</strong><p>{{ item.learningEn?.memory }}</p></div>
+            <div><small>{{ tr('Điểm ghi nhớ / Memory point') }}</small><strong>{{ item.memory }}</strong><p>{{ item.learningEn?.memory }}</p></div>
           </article>
           <article class="memory-panel pitfall">
             <v-icon>mdi-alert-outline</v-icon>
-            <div><small>{{ tr('BẪY CHẨN ĐOÁN / PITFALL') }}</small><strong>{{ item.pitfall }}</strong><p>{{ item.learningEn?.pitfall }}</p></div>
+            <div><small>{{ tr('Bẫy chẩn đoán / Pitfall') }}</small><strong>{{ item.pitfall }}</strong><p>{{ item.learningEn?.pitfall }}</p></div>
           </article>
         </div>
 
@@ -239,7 +237,7 @@ defineEmits<{
   color: #18746b;
   font-size: 0.75rem;
   font-weight: 800;
-  text-transform: uppercase;
+
 }
 
 .case-heading h1 {
@@ -318,18 +316,6 @@ defineEmits<{
   gap: 11px;
   background: #edf4f6;
   border-bottom: 1px solid #d9e2e6;
-}
-
-.section-number {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  background: #1d7180;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 800;
 }
 
 .learning-section h3,

@@ -59,7 +59,7 @@ const diagnosticPanels = [
   {
     className: 'panel-cytology',
     icon: 'mdi-magnify-scan',
-    label: 'Vi thể · Độ phóng đại cao',
+    label: 'Vi thể, vật kính lớn',
     image: commonsImage('Hashimoto thyroiditis -- high mag.jpg'),
     delay: '-3.8s',
   },
@@ -146,9 +146,8 @@ watch(user, (value) => {
     <main class="auth-shell">
       <section class="diagnostic-scene" aria-label="Không gian kính hiển vi số">
         <div class="scene-heading">
-          <span class="scene-kicker">DIGITAL PATHOLOGY WORKSPACE</span>
           <h1>Quan sát. Đối chiếu.<br>Đi đến chẩn đoán.</h1>
-          <p>Thư viện mô bệnh học, Atlas vi thể, Thư viện HMMD, tra cứu ICD-O-4 và phân loại WHO trong một hệ thống học tập.</p>
+          <p>Ca bệnh, Atlas, hóa mô miễn dịch, mã ICD-O-4 và phân loại WHO trong một hệ thống học tập.</p>
         </div>
 
         <div class="visual-stage" aria-hidden="true">
@@ -159,7 +158,6 @@ watch(user, (value) => {
 
           <div class="microscope-hub">
             <v-icon icon="mdi-microscope" size="118" />
-            <span>GPB / LIVE VIEW</span>
           </div>
 
           <article
@@ -179,7 +177,7 @@ watch(user, (value) => {
           <article class="diagnostic-panel metric-panel panel-metrics">
             <div class="metric-header">
               <v-icon icon="mdi-chart-line" size="18" />
-              <span>PHÂN TÍCH HÌNH THÁI</span>
+              <span>Hình thái</span>
             </div>
             <div class="metric-bars">
               <span style="height: 43%"></span>
@@ -189,13 +187,12 @@ watch(user, (value) => {
               <span style="height: 72%"></span>
               <span style="height: 94%"></span>
             </div>
-            <small>Đang đối chiếu đặc điểm vi thể</small>
           </article>
 
           <article class="diagnostic-panel sequence-panel panel-sequence">
             <v-icon icon="mdi-dna" size="46" />
             <div>
-              <strong>DẤU ẤN / MARKERS</strong>
+              <strong>Dấu ấn</strong>
               <span>TTF-1 · PAX8 · GATA3 · p40</span>
             </div>
           </article>
@@ -211,13 +208,12 @@ watch(user, (value) => {
         <header class="brand-lockup">
           <div class="brand-mark"><v-icon icon="mdi-microscope" size="30" /></div>
           <div>
-            <strong>GPB SYSTEM</strong>
-            <span>GIẢI PHẪU BỆNH SỐ</span>
+            <strong>PathologyLib</strong>
+            <span>Học tập giải phẫu bệnh</span>
           </div>
         </header>
 
         <div class="auth-copy">
-          <span class="auth-kicker">TÀI KHOẢN CHUYÊN MÔN</span>
           <h2>{{ modeText[mode].title }}</h2>
           <p>{{ modeText[mode].intro }}</p>
         </div>
@@ -315,8 +311,8 @@ watch(user, (value) => {
     </main>
 
     <footer class="login-footer">
-      <span>PathologyLib · GPB System</span>
-      <span>Thư viện mô bệnh học · Atlas · Thư viện HMMD · WHO</span>
+      <span>PathologyLib</span>
+      <span>Dùng cho học tập, không thay kết luận chẩn đoán.</span>
     </footer>
   </div>
 </template>
@@ -375,8 +371,6 @@ watch(user, (value) => {
 }
 
 .scene-heading { position: relative; z-index: 3; max-width: 530px; }
-.scene-kicker,
-.auth-kicker { color: var(--cyan); font-size: .75rem; font-weight: 800; letter-spacing: 0; }
 .scene-heading h1 { margin: 9px 0 12px; color: #fff; font: 750 clamp(2rem, 3.1vw, 3.25rem)/1.06 var(--font-body); letter-spacing: 0; }
 .scene-heading p { max-width: 510px; margin: 0; color: #a9c7d0; font-size: .92rem; line-height: 1.65; }
 
@@ -468,7 +462,7 @@ watch(user, (value) => {
 .password-rules span.passed { color: #55d58a; }
 .form-message { margin: 14px 0 0; padding: 10px 12px; color: #ffb9bd; background: #351a22; border-left: 3px solid #ef6670; font-size: .75rem; line-height: 1.45; }
 
-.submit-button { min-height: 49px; margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #02202a; background: var(--cyan-strong); border: 1px solid #43d7e5; border-radius: 4px; font: 800 .82rem var(--font-body); text-transform: uppercase; letter-spacing: 0; cursor: pointer; transition: transform .18s ease, background .18s ease; }
+.submit-button { min-height: 49px; margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #02202a; background: var(--cyan-strong); border: 1px solid #43d7e5; border-radius: 4px; font: 700 1rem var(--font-body); letter-spacing: 0; cursor: pointer; transition: transform .18s ease, background .18s ease; }
 .submit-button:hover:not(:disabled) { transform: translateY(-2px); background: #50e4f0; }
 .submit-button:disabled { cursor: wait; opacity: .7; }
 .loading-ring { width: 18px; height: 18px; border: 2px solid rgba(3, 31, 41, .25); border-top-color: #03232d; border-radius: 50%; animation: orbitSpin .7s linear infinite; }

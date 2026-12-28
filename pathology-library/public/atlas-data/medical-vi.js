@@ -3,6 +3,7 @@
 
   const exact = {
     "normal histology": "Mô học bình thường",
+    "tumours of orbital bone": "Các u xương hốc mắt",
     "normal thyroid": "Tuyến giáp bình thường",
     "benign proliferative lesions": "Tổn thương tăng sinh lành tính",
     "benign prolif lesions": "Tổn thương tăng sinh lành tính",
@@ -470,6 +471,18 @@
   ];
 
   const phrases = [
+    ["follicular dendritic cell", "tế bào tua nang"],
+    ["interdigitating dendritic cell", "tế bào tua xen kẽ"],
+    ["retinal pigment epithelium", "biểu mô sắc tố võng mạc"],
+    ["pigment epithelium", "biểu mô sắc tố"],
+    ["nk/t-cell", "tế bào NK/T"],
+    ["t/nk-cell", "tế bào T/NK"],
+    ["langerhans cell", "tế bào Langerhans"],
+    ["merkel cell", "tế bào Merkel"],
+    ["bartholin gland", "tuyến Bartholin"],
+    ["nk cell", "tế bào NK"],
+    ["t cell", "tế bào T"],
+    ["b cell", "tế bào B"],
     ["non-invasive", "không xâm nhập"],
     ["intrahepatic", "trong gan"],
     ["extrahepatic", "ngoài gan"],
@@ -873,7 +886,21 @@
     ["tumour", "U"],
     ["tumor", "U"],
     ["cyst", "Nang"],
-    ["polyp", "Polyp"]
+    ["polyp", "Polyp"],
+    ["pancreatitis", "Viêm tụy"],
+    ["cholangitis", "Viêm đường mật"],
+    ["fasciitis", "Viêm cân mạc"],
+    ["metaplasia", "Chuyển sản"],
+    ["hypertrophy", "Phì đại"],
+    ["metastases", "Di căn"],
+    ["metastasis", "Di căn"],
+    ["infections", "Các nhiễm trùng"],
+    ["infection", "Nhiễm trùng"],
+    ["syndromes", "Các hội chứng"],
+    ["disorders", "Các bệnh lý"],
+    ["disorder", "Bệnh lý"],
+    ["lesions", "Các tổn thương"],
+    ["lesion", "Tổn thương"]
   ];
 
   const tidy = (value) => String(value || "")
@@ -914,12 +941,33 @@
       if (!regex.test(remainder)) return;
       remainder = remainder.replace(regex, (match, prefix) => prefix);
       lower = remainder.toLowerCase();
-      if (!found.includes(target)) found.push(target);
+      const position = value.toLowerCase().indexOf(source);
+      if (!found.some((site) => site.target === target)) found.push({ target, position });
     });
+    found.sort((a, b) => a.position - b.position);
     remainder = remainder
       .replace(/\b(of the|arising in|of|in|from)\b/gi, " ")
       .replace(/\s+/g, " ");
-    return { remainder: tidy(remainder), sites: found };
+    return { remainder: tidy(remainder), sites: found.map((site) => site.target) };
+  }
+
+  // English puts these before the noun; Vietnamese reads naturally with them at the end.
+  const trailingTerms = /\b([a-z0-9/]+-(?:associated|related|positive|negative|deficient|rearranged|altered|mutant)|non-invasive|minimally invasive|widely invasive|invasive|benign|malignant|borderline|atypical|metastatic|primary|secondary|precursor|recurrent|congenital|hereditary|familial|juvenile|infantile|ectopic|classic|conventional|adult|indolent|acute|chronic|high-grade|low-grade|other|miscellaneous)\b/gi;
+
+  function moveTrailingTerms(value) {
+    if (/\band\b|\//i.test(value)) return { rest: value, trailing: "" };
+    const found = [];
+    const rest = tidy(value.replace(trailingTerms, (term) => {
+      found.unshift(term);
+      return " ";
+    }).replace(/,/g, " "));
+    return { rest, trailing: replaceAllPhrases(found.join(" "), phrases) };
+  }
+
+  /** Sites joined by one "and" are joined again in Vietnamese, so that "and" must go. */
+  function dropSiteConjunction(value, original, siteCount) {
+    if (siteCount < 2 || (original.match(/\band\b/gi) || []).length !== 1) return value;
+    return tidy(value.replace(/\band\b/gi, " ").replace(/,/g, " "));
   }
 
   function translateWithHead(value) {
@@ -934,15 +982,17 @@
       const before = value.slice(0, headStart);
       const after = value.slice(headEnd);
       const extracted = extractSites(`${before} ${after}`);
-      const descriptors = replaceAllPhrases(extracted.remainder, phrases);
-      const siteText = extracted.sites.join(" và ");
+      const remainder = dropSiteConjunction(extracted.remainder, value, extracted.sites.length);
+      const { rest, trailing } = moveTrailingTerms(remainder);
+      const descriptors = replaceAllPhrases(rest, phrases);
+      const siteText = extracted.sites.join(/\band\b/i.test(value) ? " và " : " ");
       if (source === "syndrome" || source === "disease") {
-        return tidy([target, descriptors, siteText].filter(Boolean).join(" "));
+        return tidy([target, descriptors, siteText, trailing].filter(Boolean).join(" "));
       }
       if (!["carcinoma", "adenocarcinoma", "squamous cell carcinoma", "basal cell carcinoma", "neuroendocrine carcinoma", "renal cell carcinoma", "hepatocellular carcinoma", "urothelial carcinoma", "adenoid cystic carcinoma", "mucoepidermoid carcinoma", "adenosquamous carcinoma"].includes(source)) {
-        return tidy([target, descriptors, siteText].filter(Boolean).join(" "));
+        return tidy([target, descriptors, siteText, trailing].filter(Boolean).join(" "));
       }
-      return tidy([target, siteText, descriptors].filter(Boolean).join(" "));
+      return tidy([target, siteText, descriptors, trailing].filter(Boolean).join(" "));
     }
     return "";
   }
@@ -1024,10 +1074,64 @@
     return vietnameseDiacritic.test(value) && unsafeEnglishResidue.test(value);
   }
 
+  // Names and loanwords that Vietnamese pathology texts keep as they are.
+  const acceptedWords = new Set((
+    "sarcoma carcinoid carcinosarcoma thymoma polyp rhabdoid desmoid gamma gram ii iii iv nos " +
+    "hodgkin non-hodgkin langerhans paget brenner spitz ewing lynch peutz jeghers castleman sertoli leydig hurthle " +
+    "burkitt kaposi barrett erdheim chester bartholin merkel schwann warthin wilms cowden gardner reed sternberg " +
+    "rosai dorfman crohn hashimoto graves krukenberg bowen spitzoid cushing addison sjogren turner"
+  ).split(" "));
+
+  /** True when English words of the source name are still in its translation. */
+  function hasUntranslatedWords(translated, original) {
+    const sourceWords = new Set(original.toLowerCase().match(/[a-z]+/g) || []);
+    return (translated.match(/[\p{L}\p{N}-]+/gu) || []).some((token) => {
+      if (acceptedWords.has(token.toLowerCase())) return false;
+      return token.split("-").some((word) => /^[A-Za-z]{2,}$/.test(word)
+        && word !== word.toUpperCase()
+        && sourceWords.has(word.toLowerCase())
+        && !acceptedWords.has(word.toLowerCase()));
+    });
+  }
+
+  /** True when the name is one dictionary term and nothing else. */
+  function isSingleTerm(value) {
+    const name = value.toLowerCase();
+    return [...sites, ...phrases].some(([source]) => source === name);
+  }
+
+  /** True when the word-by-word order cannot be trusted: two nouns, or a joined clause. */
+  function hasUnclearStructure(value) {
+    const name = value.toLowerCase();
+    if (/\([a-z]/.test(value) || /\bcancers? /.test(name)) return true;
+    if (/\b(with|without|by|due|type)\b|\s\/\s|\band related\b/.test(name)) return true;
+    if (sites.filter(([source]) => phraseRegex(source).test(name)).length > 1
+      && (name.match(/\band\b/g) || []).length > 1) return true;
+    if (/\bto\b/.test(name) && !/^metastas[ei]s to\b/.test(name)) return true;
+    const head = heads.find(([source]) => phraseRegex(source).test(name));
+    if (!head) return !isSingleTerm(value);
+    const rest = name.replace(phraseRegex(head[0]), "$1 ");
+    return heads.some(([source]) => phraseRegex(source).test(rest));
+  }
+
   const translationCache = new Map();
 
+  /** Introductions and numbered galleries: translate the name inside, then add the rest. */
+  function translateComposed(original) {
+    const numbered = original.match(/^(.+?),?\s+(I{1,3}|IV|V|NOS)$/i) || original.match(/^(.+?)\s+(\([A-Z0-9, /-]+\))$/);
+    const introduction = original.match(/^(.+): Introduction$/i) || original.match(/^Introduction to (?:the )?(.+)$/i);
+    if (!numbered && !introduction) return null;
+    const inner = translateDetailed((numbered || introduction)[1]);
+    const wrap = (text) => numbered
+      ? `${text} ${numbered[2].toUpperCase()}`
+      : `Đại cương về ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+    return inner.text
+      ? { original, text: wrap(inner.text), searchText: wrap(inner.text), status: "assisted" }
+      : { original, text: "", searchText: wrap(inner.searchText || inner.original), status: "source-only" };
+  }
+
   function translateDetailed(value) {
-    const original = tidy(value);
+    const original = tidy(value).replace(/\bNos\b/g, "NOS");
     if (!original) return { original: "", text: "", status: "source-only" };
     if (translationCache.has(original)) return translationCache.get(original);
 
@@ -1045,13 +1149,26 @@
       return detail;
     }
 
+    const composed = translateComposed(original);
+    if (composed) {
+      translationCache.set(original, composed);
+      return composed;
+    }
+
     const headed = translateWithHead(original);
     const sitePass = headed ? "" : replaceAllPhrases(original, sites);
-    const candidate = tidy(headed || replaceAllPhrases(sitePass, phrases));
-    const unsafe = !candidate || candidate === original || hasUnsafeEnglishResidue(candidate);
+    const candidate = tidy(headed || replaceAllPhrases(sitePass, phrases))
+      .replace(/([A-Za-z0-9]+)-(liên quan|thiếu hụt|dương tính|âm tính|tái sắp xếp|đột biến|biến đổi)/g, "$2 $1")
+      .replace(/^(.*ác tính.*) ác tính$/, "$1");
+    const unsafe = !candidate || candidate === original
+      || hasUnsafeEnglishResidue(candidate)
+      || hasUntranslatedWords(candidate, original)
+      || hasUnclearStructure(original);
+    const text = candidate.charAt(0).toUpperCase() + candidate.slice(1);
+    // searchText keeps the partial wording so Vietnamese searches still find the entry.
     const detail = unsafe
-      ? { original, text: "", status: "source-only" }
-      : { original, text: candidate, status: "assisted" };
+      ? { original, text: "", searchText: candidate, status: "source-only" }
+      : { original, text, searchText: text, status: "assisted" };
     translationCache.set(original, detail);
     return detail;
   }

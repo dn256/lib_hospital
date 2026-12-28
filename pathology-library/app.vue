@@ -12,11 +12,11 @@ onMounted(() => {
 const route = useRoute()
 const pageTitles: Record<string, string> = {
   '/': 'Trang chủ',
-  '/library': 'Thư viện mô bệnh học',
-  '/atlas': 'Atlas GPB',
-  '/hmmd': 'Thư viện HMMD',
-  '/icdo': 'Tra cứu ICD-O',
-  '/search': 'Tra cứu liên thông',
+  '/library': 'Thư viện ca bệnh',
+  '/atlas': 'Atlas giải phẫu bệnh',
+  '/hmmd': 'Hóa mô miễn dịch',
+  '/icdo': 'Tra mã ICD-O-4',
+  '/search': 'Tìm trong mọi kho',
   '/workspace': 'Đa nhiệm',
   '/cases/new': 'Tạo ca bệnh mới',
   '/admin': 'Tổng quan quản trị',
@@ -26,7 +26,7 @@ const pageTitles: Record<string, string> = {
   '/admin/users': 'Người dùng',
   '/reviewer/queue': 'Hàng đợi duyệt bài',
 }
-const atlasTitles: Record<string, string> = { who: 'Danh mục WHO', images: 'Kho ảnh', morphology: 'Tìm theo hình thái' }
+const atlasTitles: Record<string, string> = { who: 'Phân loại WHO', images: 'Kho ảnh', morphology: 'Tìm theo hình thái' }
 // Sign-in and administration have no English version.
 const vietnameseOnly = computed(() => /^\/(login|admin|reviewer|cases\/new)/.test(route.path))
 // The login and case pages set their own title.
@@ -55,16 +55,19 @@ useHead({
 :root {
   --font-heading: 'Crimson Pro', Georgia, 'Times New Roman', serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-html {
-  scroll-behavior: smooth;
+  --page-width: 1320px;
+  --page-gutter: 28px;
+  --page-bg: #eef3f5;
+  --ink: #15384b;
+  --ink-muted: #4d626d;
+  --line: #d3dfe4;
+  --teal: #0b6b69;
+  --gold: #c9a227;
 }
 
 body {
   font-family: var(--font-body);
   background-color: transparent;
-  /* Made transparent for 3D background */
   color: #1a1a1a;
   line-height: 1.6;
 }
@@ -85,6 +88,46 @@ h6 {
   font-family: var(--font-heading);
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.v-application {
+  font-family: var(--font-body);
+}
+
+/* White search field on the dark part of a page. */
+.hero-field .v-field { color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+.hero-field input::placeholder { color: #5a6d77; opacity: 1; }
+
+/* Content sits on a light panel over the dark page. */
+.page-panel {
+  --page-gutter: 32px;
+  width: min(var(--page-width) - 56px, 100% - 56px);
+  margin: 0 auto 56px;
+  padding: 26px var(--page-gutter) 36px;
+  color: var(--ink);
+  background: #f5f8f9;
+  border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(2, 14, 26, .3);
+  scroll-margin-top: 84px;
+}
+
+/* Buttons and tabs read as words, not as capitals. */
+.v-btn {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --page-gutter: 16px;
+  }
+
+  .page-panel {
+    --page-gutter: 14px;
+    width: calc(100% - 20px);
+    padding-top: 18px;
+    border-radius: 14px;
+  }
 }
 
 /* Vuetify's own sizes and tints are too small or too pale to read here. */

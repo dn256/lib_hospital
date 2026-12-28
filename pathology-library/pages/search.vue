@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { libraryModule, type LibraryModuleId } from '~/utils/libraryModules'
 import { morphologyCodeForms, normalizePathologySearch, pathologySearchScore } from '~/utils/pathologySearch'
+import { diagnosisParts } from '~/utils/diagnosisTitle'
 import { icdoSearchText, translateIcdoTerm } from '~/utils/icdoVietnamese'
 
 definePageMeta({ layout: 'library', middleware: 'auth' })
@@ -41,13 +42,17 @@ const caseResults = async (query: string): Promise<Result[]> => {
   if (rows.some((row: any) => !row.diagnosis_name && !row.diagnosis?.name && !row.diagnoses?.name) && !diagnoses.value.length) {
     await loadAll().catch(() => undefined)
   }
-  return rows.filter((row: any) => row.version_id).map((row: any) => ({
-    id: row.version_id,
-    title: row.diagnosis_name || row.diagnosis?.name || row.diagnoses?.name
+  return rows.filter((row: any) => row.version_id).map((row: any) => {
+    const { name, english: englishName, icdo } = diagnosisParts(row.diagnosis_name || row.diagnosis?.name || row.diagnoses?.name
       || diagnoses.value.find(diagnosis => diagnosis.id === row.diagnosis_id)?.name
-      || label('Ca bệnh đã công bố', 'Published case'),
-    to: { path: `/cases/${encodeURIComponent(row.version_id)}` },
-  }))
+      || label('Ca bệnh đã công bố', 'Published case'))
+    return {
+      id: row.version_id,
+      title: name,
+      subtitle: [englishName, icdo && `ICD-O ${icdo}`].filter(Boolean).join(', '),
+      to: { path: `/cases/${encodeURIComponent(row.version_id)}` },
+    }
+  })
 }
 
 const atlasResults = async (query: string) => {
@@ -63,12 +68,13 @@ const atlasResults = async (query: string) => {
 
 const whoResults = async (query: string) => {
   await atlasData.load()
-  const translate = (value: string) => atlasData.medicalVi.value?.translateDetailed?.(value)?.text || value
+  const translated = (value: string) => atlasData.medicalVi.value?.translateDetailed?.(value)
   const volumes = new Map<string, { nameVi: string; nameEn: string; revision?: string }>(
     (atlasData.whoCatalog.value?.volumes || []).map((volume: any) => [volume.id, volume]),
   )
   return rank((atlasData.whoCatalog.value?.entries || []).filter((item: any) => item.entryType === 'diagnosis').map((item: any) => {
-    const vi = translate(item.nameEn)
+    const translation = translated(item.nameEn)
+    const vi = translation?.text || item.nameEn
     const volume = volumes.get(item.volumeId)
     const volumeLabel = english.value ? volume?.nameEn : volume?.nameVi
     return {
@@ -79,7 +85,7 @@ const whoResults = async (query: string) => {
         volumeLabel,
         volume?.revision === 'Beta' ? label('Chỉ mục bản beta', 'Beta index') : '',
       ].filter(Boolean).join(' · '),
-      fields: [item.nameEn, vi],
+      fields: [item.nameEn, vi, translation?.searchText],
       to: { path: '/atlas', query: { view: 'who', q: item.nameEn, volume: item.volumeId } },
     }
   }), query)
@@ -132,7 +138,7 @@ const find: Record<Source, (query: string) => Promise<Result[]>> = {
 }
 
 const validTerm = computed(() => normalizePathologySearch(term.value).length >= 2)
-const runSearch = async () => {
+const findAll = async () => {
   if (!validTerm.value) return
   const id = ++requestId
   const query = term.value.trim()
@@ -148,61 +154,92 @@ const runSearch = async () => {
     }
   }))
 }
+
+// The term lives in the address, so the header search, Back and reload all work.
+const route = useRoute()
+const router = useRouter()
+const runSearch = async () => {
+  if (!validTerm.value) return
+  const q = term.value.trim()
+  if (route.query.q === q) await findAll()
+  else await router.push({ query: { ...route.query, q } })
+}
+watch(() => route.query.q, (q) => {
+  if (route.path !== '/search') return
+  term.value = typeof q === 'string' ? q : ''
+  if (validTerm.value) {
+    void findAll()
+    return
+  }
+  requestId++
+  submitted.value = false
+  groups.value = {}
+}, { immediate: true })
+
+// Where "see all" leads: the same term, already filled in at the source.
+const sourceLink = (source: Source): RouteLocationRaw => {
+  const q = String(route.query.q ?? '').trim()
+  if (source === 'hmmd' || source === 'icdo') return { path: libraryModule(source).path, query: { q } }
+  return { path: source === 'library' ? '/library' : '/atlas', query: source === 'who' ? { view: 'who', q } : { q } }
+}
 </script>
 
 <template>
   <div class="search-page">
-    <header>
-      <h1>{{ label('Tra cứu liên thông', 'Search across libraries') }}</h1>
-      <p>{{ label('Tìm bằng tên bệnh, dấu ấn hoặc mã ICD-O-4.', 'Search by diagnosis, marker or ICD-O-4 code.') }}</p>
-    </header>
-    <form class="search-form" @submit.prevent="runSearch">
-      <v-text-field
-        v-model="term"
-        :label="label('Từ khóa tra cứu', 'Search term')"
-        placeholder="VD / e.g. GIST, PAX8, C50.9"
-        prepend-inner-icon="mdi-magnify"
-        maxlength="160"
-        hide-details
-        variant="outlined"
-      />
-      <v-btn type="submit" color="primary" size="large" :disabled="!validTerm">{{ label('Tìm kiếm', 'Search') }}</v-btn>
-    </form>
-    <div v-if="submitted" class="results-grid" aria-live="polite">
+    <PageHeader
+      :title="label('Tìm trong', 'Search')"
+      :highlight="label('mọi kho', 'all sources')"
+      :description="label('Tìm bằng tên bệnh, dấu ấn hoặc mã ICD-O-4.', 'Search by diagnosis, marker or ICD-O-4 code.')"
+    >
+      <form class="search-form" role="search" @submit.prevent="runSearch">
+        <v-text-field
+          v-model="term"
+          :aria-label="label('Từ khóa', 'Search term')"
+          :placeholder="label('Ví dụ: GIST, PAX8, C50.9', 'For example: GIST, PAX8, C50.9')"
+          prepend-inner-icon="mdi-magnify"
+          maxlength="160"
+          hide-details
+          variant="solo"
+          rounded="pill"
+          class="hero-field"
+        />
+        <v-btn type="submit" color="accent" size="large" :disabled="!validTerm">{{ label('Tìm', 'Search') }}</v-btn>
+      </form>
+    </PageHeader>
+    <div v-if="submitted" class="page-panel results" aria-live="polite">
       <section v-for="source in sources" :key="source" class="result-group">
         <h2><v-icon size="20">{{ libraryModule(source).icon }}</v-icon> {{ label(libraryModule(source).vi, libraryModule(source).en) }}</h2>
-        <p v-if="groups[source]?.status === 'loading'">{{ label('Đang tra cứu…', 'Searching…') }}</p>
-        <p v-else-if="groups[source]?.status === 'error'" role="status">{{ label('Nguồn này chưa tải được. Hãy thử lại.', 'This source is unavailable. Try again.') }}</p>
-        <ul v-else-if="groups[source]?.results.length">
-          <li v-for="result in groups[source]?.results" :key="result.id">
-            <NuxtLink :to="result.to">
-              <strong>{{ result.title }}</strong>
+        <p v-if="groups[source]?.status === 'loading'">{{ label('Đang tìm…', 'Searching…') }}</p>
+        <p v-else-if="groups[source]?.status === 'error'" role="status">{{ label('Kho này chưa tải được. Hãy thử lại.', 'This source is unavailable. Try again.') }}</p>
+        <template v-else-if="groups[source]?.results.length">
+          <ul>
+            <li v-for="result in groups[source]?.results" :key="result.id">
+              <NuxtLink :to="result.to">{{ result.title }}</NuxtLink>
               <span v-if="result.subtitle">{{ result.subtitle }}</span>
-            </NuxtLink>
-          </li>
-        </ul>
-        <p v-else>{{ label('Không tìm thấy kết quả.', 'No results found.') }}</p>
-        <NuxtLink :to="libraryModule(source).path" class="module-link">{{ label('Mở mô-đun', 'Open module') }} <v-icon size="16">mdi-arrow-right</v-icon></NuxtLink>
+            </li>
+          </ul>
+          <NuxtLink :to="sourceLink(source)" class="module-link">{{ label('Xem thêm trong kho này', 'See more in this source') }}</NuxtLink>
+        </template>
+        <p v-else>{{ label('Không có kết quả.', 'No results.') }}</p>
       </section>
     </div>
+    <p v-else class="page-panel search-hint">{{ label('Nhập ít nhất 2 ký tự rồi nhấn Tìm. Gõ không dấu vẫn tìm được.', 'Enter at least 2 characters. Accents are optional.') }}</p>
   </div>
 </template>
 
 <style scoped>
-.search-page { min-height: calc(100dvh - 122px); background: #eef3f5; color: #15384b; padding: clamp(16px, 4vw, 48px); }
-.search-page > * { width: min(100%, 1240px); margin-inline: auto; }
-.search-page h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.2; }
-.search-page header p { color: #365467; margin: 8px 0 18px; }
-.search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.search-form :deep(.v-field) { background: #fff; }
-.results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; margin-top: 24px; }
-.result-group { min-width: 0; border: 1px solid #d1dfe5; border-radius: 8px; background: #fff; padding: 16px; }
-.result-group h2 { font-size: 1.35rem; }
-.result-group p { margin: 10px 0; color: #365467; }
-.result-group ul { list-style: none; padding: 0; }
-.result-group li a { display: block; padding: 9px 0; border-bottom: 1px solid #e4edf0; overflow-wrap: anywhere; }
-.result-group li a:hover, .module-link:hover { color: #0b6357; text-decoration: underline; }
-.result-group li span { display: block; color: #365467; font-size: .86rem; }
-.module-link { display: inline-block; margin-top: 9px; font-size: .86rem; font-weight: 700; }
-@media (max-width: 410px) { .search-form { grid-template-columns: 1fr; } }
+.search-form { max-width: 820px; margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.results { columns: 2; column-gap: 48px; }
+.search-hint { color: var(--ink-muted); }
+.result-group { margin-bottom: 32px; break-inside: avoid; }
+.result-group h2 { margin: 0 0 6px; display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 1.3rem; }
+.result-group h2 .v-icon { color: var(--teal); }
+.result-group p { margin: 0; padding: 10px 0; color: var(--ink-muted); border-top: 1px solid var(--line); }
+.result-group ul { margin: 0; padding: 0; list-style: none; }
+.result-group li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.result-group li a { color: var(--ink); font-weight: 600; line-height: 1.45; }
+.result-group li a:hover, .module-link { color: #0b5f73; text-decoration: underline; text-underline-offset: 3px; }
+.result-group li span { display: block; margin-top: 2px; color: var(--ink-muted); font-size: .875rem; line-height: 1.5; }
+.module-link { display: inline-block; margin-top: 4px; font-size: .95rem; font-weight: 600; }
+@media (max-width: 860px) { .results { columns: 1; } }
 </style>
