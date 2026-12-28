@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { organTileStyle } from '~/utils/organTiles'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import {
   normalizePathologySearch,
@@ -187,6 +188,23 @@ const allTopographyIndex = computed(() => {
 })
 
 const FEATURED_SITES = ['C34.9', 'C50.9', 'C16.9', 'C18.9', 'C22.0', 'C25.9', 'C61.9', 'C64.9', 'C73.9', 'C54.1', 'C56.9', 'C44.9']
+// Common sites. A tile fills the site search with the category code.
+const commonSites: [string, string, string][] = [
+  ['C16', 'Dạ dày', 'stomach'], ['C18', 'Đại tràng', 'colon'], ['C22', 'Gan', 'liver'], ['C25', 'Tụy', 'hpb'], ['C34', 'Phổi', 'lung'],
+  ['C44', 'Da', 'skin'], ['C49', 'Mô mềm', 'soft'], ['C50', 'Vú', 'breast'], ['C53', 'Cổ tử cung', 'gyn'], ['C56', 'Buồng trứng', 'gyn'],
+  ['C61', 'Tuyến tiền liệt', 'gu'], ['C64', 'Thận', 'kidney'], ['C67', 'Bàng quang', 'urinary_male'], ['C71', 'Não', 'cns'], ['C73', 'Tuyến giáp', 'thyroid'], ['C77', 'Hạch', 'heme'],
+]
+const siteTiles = computed(() => commonSites.map(([code, name, organ]) => ({ id: code, title: tr(name), ...organTileStyle(organ), count: code })))
+const chooseSite = async (code: string | number) => {
+  topographyQuery.value = String(code)
+  await nextTick()
+  document.querySelector('.topography-panel')?.scrollIntoView({ block: 'start' })
+}
+const headerStats = computed(() => catalog.value ? [
+  { value: catalog.value.topography.length, label: tr('Mã vị trí') },
+  { value: catalog.value.morphology.length, label: tr('Mã hình thái') },
+] : [])
+
 const topographyResults = computed(() => {
   const query = deferredTopographyQuery.value.trim()
   if (!query) {
@@ -342,15 +360,21 @@ onMounted(async () => {
 <template>
   <div class="icdo-page">
     <PageHeader
-      :title="tr('Tra mã ICD-O-4')"
+      :title="tr('Tra mã')"
+      highlight="ICD-O-4"
+      :stats="headerStats"
       :description="tr('Chọn vị trí u, rồi chọn hình thái để ghép thành mã hoàn chỉnh. Tìm bằng tiếng Việt, tiếng Anh, mã hoặc từ viết tắt.')"
     >
       <template #actions>
-        <v-btn v-if="catalog" :href="catalog.meta.sourceUrl" target="_blank" rel="noopener" variant="outlined" color="primary" append-icon="mdi-open-in-new">{{ tr('Nguồn ICD-O-4') }}</v-btn>
+        <v-btn v-if="catalog" :href="catalog.meta.sourceUrl" target="_blank" rel="noopener" variant="outlined" color="white" append-icon="mdi-open-in-new">{{ tr('Nguồn ICD-O-4') }}</v-btn>
       </template>
     </PageHeader>
 
-    <main id="coding-workspace" class="icdo-workspace">
+    <div v-if="catalog" class="organ-picker">
+      <OrganTiles :items="siteTiles" :active="topographyQuery" :label="tr('Vị trí hay dùng')" compact @select="chooseSite" />
+    </div>
+
+    <main id="coding-workspace" class="page-panel icdo-workspace">
       <div v-if="loading" class="state-panel"><v-progress-circular indeterminate color="primary" /><span>{{ tr('Đang kiểm tra và lập chỉ mục ICD-O-4...') }}</span></div>
       <div v-else-if="loadError" class="state-panel error"><v-icon>mdi-alert-circle-outline</v-icon><span>{{ loadError }}</span></div>
 
@@ -532,7 +556,7 @@ onMounted(async () => {
 
 <style scoped>
 .icdo-page { min-height: 100%; color: var(--ink); }
-.icdo-workspace { width: min(var(--page-width), 100%); margin: 0 auto; padding: 24px var(--page-gutter) 56px; }
+.organ-picker { width: min(var(--page-width), 100%); margin: 0 auto; padding: 0 var(--page-gutter) 32px; }
 small { font-size: .85rem; }
 button { cursor: pointer; }
 h2 { margin: 0; font-size: 1.4rem; line-height: 1.25; }
@@ -568,7 +592,8 @@ h2 { margin: 0; font-size: 1.4rem; line-height: 1.25; }
 .coding-details { margin-top: 14px; padding: 12px 16px; color: #3f4a3a; background: #fff6df; border-radius: 6px; font-size: .95rem; line-height: 1.55; }.coding-details p { margin: 5px 0; }
 
 /* Step 1 on the left, step 2 beside it. */
-.lookup-grid { margin-top: 28px; display: grid; grid-template-columns: 380px minmax(0, 1fr); align-items: start; gap: 40px; }
+.lookup-grid { margin-top: 28px; display: grid; grid-template-columns: 360px minmax(0, 1fr); align-items: start; gap: 32px; }
+.topography-panel { scroll-margin-top: 90px; }
 .panel-heading { min-height: 38px; }.panel-heading > span { color: var(--ink-muted); font-size: .9rem; }
 .search-row { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 10px; }
 .search-box { min-height: 48px; padding: 0 13px; display: flex; align-items: center; gap: 9px; background: #fff; border: 1px solid #8da4af; border-radius: 6px; }.search-box:focus-within { border-color: #0b5f73; box-shadow: 0 0 0 2px rgba(11, 95, 115, .25); }.search-box input { min-width: 0; flex: 1; align-self: stretch; border: 0; outline: 0; color: var(--ink); background: transparent; font: 400 1rem var(--font-body); }.search-box input::placeholder { color: #5a6d77; opacity: 1; }.search-box button { color: #546975; }

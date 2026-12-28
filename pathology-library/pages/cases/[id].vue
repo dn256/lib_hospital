@@ -631,16 +631,17 @@ const toggleEdit = () => {
 
 <style scoped>
 .case-page { width: min(var(--page-width), 100%); margin: 0 auto; padding: 22px var(--page-gutter) 56px; }
-.message { padding: 48px 0; color: var(--ink-muted); font-size: 1.0625rem; }
+.message { padding: 40px; color: var(--ink-muted); background: #fff; border-radius: 16px; font-size: 1.0625rem; }
 .message .btn { padding: 8px 16px; }
 .case-bar { min-height: 40px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .case-page a { color: #0b5f73; }
 .case-page a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.case-page .back-link { color: #fff; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; font-size: 1rem; font-weight: 600; }
 .version-note { margin: 0 0 20px; padding: 12px 16px; background: #fff6df; border: 1px solid #ecd590; border-radius: 6px; white-space: pre-line; }
 
-.case-layout { display: grid; grid-template-columns: minmax(0, 1000px) minmax(280px, 340px); justify-content: space-between; align-items: start; gap: 48px; }
-.case-main { padding: 34px 40px 40px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.case-layout { display: grid; grid-template-columns: minmax(0, 1000px) minmax(280px, 340px); justify-content: space-between; align-items: start; gap: 24px; }
+.case-main { padding: 34px 40px 40px; background: #fff; border-radius: 20px; box-shadow: 0 18px 44px rgba(2, 14, 26, .3); }
 .status-badge { display: inline-block; margin-bottom: 10px; padding: 3px 10px; color: #6b4a00; background: #fdf0c8; border-radius: 4px; font-size: .85rem; font-weight: 600; }
 .case-main h1 { margin: 0; color: var(--ink); font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.28; overflow-wrap: anywhere; }
 .case-english { margin: 6px 0 0; color: #3b5a69; font-size: 1.125rem; font-style: italic; line-height: 1.45; }
@@ -650,7 +651,7 @@ const toggleEdit = () => {
 .case-main h2 { margin: 0; color: var(--ink); font-size: 1.3rem; }
 .content { max-width: 74ch; color: #1f313a; font-size: 1.0625rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.case-side { display: grid; gap: 30px; }
+.case-side { padding: 26px; display: grid; gap: 30px; background: #f5f8f9; border-radius: 20px; box-shadow: 0 18px 44px rgba(2, 14, 26, .3); }
 .case-side dl { margin: 0; display: grid; gap: 14px; }
 .case-side dt { color: var(--ink-muted); font-size: .9rem; }
 .case-side dd { margin: 1px 0 0; color: var(--ink); font-weight: 600; }
@@ -658,7 +659,7 @@ const toggleEdit = () => {
 .case-side ul { margin: 0; padding: 0; list-style: none; }
 .case-side li { padding: 9px 0; border-top: 1px solid var(--line); font-size: .95rem; line-height: 1.5; }
 .case-side .see-all { display: inline-block; margin-top: 6px; font-size: .95rem; font-weight: 600; }
-.edit-card { padding: 28px 32px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.edit-card { padding: 28px 32px; background: #fff; border-radius: 20px; }
 
 @media (max-width: 940px) {
   .case-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
