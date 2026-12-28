@@ -123,10 +123,10 @@ export const IHC_MARKER_HPA_IMAGES: Record<string, IhcMarkerImagePair> = {
                    "note":  "Ảnh mô bình thường từ Human Protein Atlas dùng để học vị trí và mức biểu hiện mô của CALB2. Không dùng cặp ảnh này để chấm điểm u, xác nhận âm tính chẩn đoán hoặc thay thế ảnh của hệ thống xét nghiệm/clone chuyên biệt.",
                    "positive":  {
                                     "label":  "Có biểu hiện (high)",
-                                    "tissue":  "Hypothalamus",
+                                    "tissue":  "Adrenal gland",
                                     "finding":  "HPA ghi nhận mức biểu hiện high của CALB2 trong mô tham chiếu này.",
-                                    "antibody":  "HPA Tissue Atlas · CALB2",
-                                    "imageUrl":  "https://images.proteinatlas.org/ih_additional_tissue/7305/4374_3902.jpg",
+                                    "antibody":  "HPA Tissue Atlas · CALB2 · HPA007305",
+                                    "imageUrl":  "https://images.proteinatlas.org/7305/18325_B_6_5_medium.jpg",
                                     "sourceUrl":  "https://www.proteinatlas.org/ENSG00000172137-CALB2/tissue",
                                     "source":  "Human Protein Atlas",
                                     "license":  "CC BY 4.0"
@@ -1091,8 +1091,8 @@ export const IHC_MARKER_HPA_IMAGES: Record<string, IhcMarkerImagePair> = {
                                  "label":  "Có biểu hiện (high)",
                                  "tissue":  "Placenta",
                                  "finding":  "HPA ghi nhận mức biểu hiện high của CGB3 trong mô tham chiếu này.",
-                                 "antibody":  "HPA Tissue Atlas · CGB3",
-                                 "imageUrl":  "https://images.proteinatlas.org/ih_additional_tissue/38934/4891_4280.jpg",
+                                 "antibody":  "HPA Tissue Atlas · CGB3 · CAB010884",
+                                 "imageUrl":  "https://images.proteinatlas.org/10884/25688_A_2_7_medium.jpg",
                                  "sourceUrl":  "https://www.proteinatlas.org/ENSG00000104827-CGB3/tissue",
                                  "source":  "Human Protein Atlas",
                                  "license":  "CC BY 4.0"
@@ -1180,11 +1180,11 @@ export const IHC_MARKER_HPA_IMAGES: Record<string, IhcMarkerImagePair> = {
     "MAMGLO":  {
                    "note":  "Ảnh mô bình thường từ Human Protein Atlas dùng để học vị trí và mức biểu hiện mô của SCGB2A2. Không dùng cặp ảnh này để chấm điểm u, xác nhận âm tính chẩn đoán hoặc thay thế ảnh của hệ thống xét nghiệm/clone chuyên biệt.",
                    "positive":  {
-                                    "label":  "Có biểu hiện (medium)",
-                                    "tissue":  "Lactating breast",
-                                    "finding":  "HPA ghi nhận mức biểu hiện medium của SCGB2A2 trong mô tham chiếu này.",
-                                    "antibody":  "HPA Tissue Atlas · SCGB2A2",
-                                    "imageUrl":  "https://images.proteinatlas.org/ih_additional_tissue/26270/107_30.jpg",
+                                    "label":  "Có biểu hiện (high)",
+                                    "tissue":  "Breast",
+                                    "finding":  "HPA ghi nhận mức biểu hiện high của SCGB2A2 ở tế bào tuyến trong mẫu mô vú này.",
+                                    "antibody":  "HPA Tissue Atlas · SCGB2A2 · CAB026270",
+                                    "imageUrl":  "https://images.proteinatlas.org/26270/54442_B_2_4_rna_selected.jpg",
                                     "sourceUrl":  "https://www.proteinatlas.org/ENSG00000110484-SCGB2A2/tissue",
                                     "source":  "Human Protein Atlas",
                                     "license":  "CC BY 4.0"
@@ -1203,11 +1203,11 @@ export const IHC_MARKER_HPA_IMAGES: Record<string, IhcMarkerImagePair> = {
     "MLA":  {
                 "note":  "Ảnh mô bình thường từ Human Protein Atlas dùng để học vị trí và mức biểu hiện mô của MLANA. Không dùng cặp ảnh này để chấm điểm u, xác nhận âm tính chẩn đoán hoặc thay thế ảnh của hệ thống xét nghiệm/clone chuyên biệt.",
                 "positive":  {
-                                 "label":  "Có biểu hiện (medium)",
-                                 "tissue":  "Retina",
-                                 "finding":  "HPA ghi nhận mức biểu hiện medium của MLANA trong mô tham chiếu này.",
-                                 "antibody":  "HPA Tissue Atlas · MLANA",
-                                 "imageUrl":  "https://images.proteinatlas.org/ih_additional_tissue/48662/1419_758.jpg",
+                                 "label":  "Có biểu hiện (high)",
+                                 "tissue":  "Skin 1",
+                                 "finding":  "HPA ghi nhận mức biểu hiện high của MLANA ở tế bào hắc tố trong mẫu da này.",
+                                 "antibody":  "HPA Tissue Atlas · MLANA · HPA048662",
+                                 "imageUrl":  "https://images.proteinatlas.org/48662/167996_B_8_1_rna_selected.jpg",
                                  "sourceUrl":  "https://www.proteinatlas.org/ENSG00000120215-MLANA/tissue",
                                  "source":  "Human Protein Atlas",
                                  "license":  "CC BY 4.0"

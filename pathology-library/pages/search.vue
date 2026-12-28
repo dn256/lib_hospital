@@ -68,12 +68,13 @@ const atlasResults = async (query: string) => {
 
 const whoResults = async (query: string) => {
   await atlasData.load()
-  const translate = (value: string) => atlasData.medicalVi.value?.translateDetailed?.(value)?.text || value
+  const translated = (value: string) => atlasData.medicalVi.value?.translateDetailed?.(value)
   const volumes = new Map<string, { nameVi: string; nameEn: string; revision?: string }>(
     (atlasData.whoCatalog.value?.volumes || []).map((volume: any) => [volume.id, volume]),
   )
   return rank((atlasData.whoCatalog.value?.entries || []).filter((item: any) => item.entryType === 'diagnosis').map((item: any) => {
-    const vi = translate(item.nameEn)
+    const translation = translated(item.nameEn)
+    const vi = translation?.text || item.nameEn
     const volume = volumes.get(item.volumeId)
     const volumeLabel = english.value ? volume?.nameEn : volume?.nameVi
     return {
@@ -84,7 +85,7 @@ const whoResults = async (query: string) => {
         volumeLabel,
         volume?.revision === 'Beta' ? label('Chỉ mục bản beta', 'Beta index') : '',
       ].filter(Boolean).join(' · '),
-      fields: [item.nameEn, vi],
+      fields: [item.nameEn, vi, translation?.searchText],
       to: { path: '/atlas', query: { view: 'who', q: item.nameEn, volume: item.volumeId } },
     }
   }), query)

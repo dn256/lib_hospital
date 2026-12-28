@@ -83,6 +83,7 @@ const normalize = (value: unknown) => String(value || '')
 
 const hpaTissueVi: Record<string, string> = {
   Appendix: 'Ruột thừa',
+  'Adrenal gland': 'Tuyến thượng thận',
   'Bone marrow': 'Tủy xương',
   Breast: 'Tuyến vú',
   'Cerebral cortex': 'Vỏ đại não',
