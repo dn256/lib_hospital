@@ -37,6 +37,8 @@ let nextOffset = 0;
 let searchRequest = 0;
 
 const totalCases = ref<number | null>(null);
+const totalOrgans = ref<number | null>(null);
+const totalDiagnoses = ref<number | null>(null);
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
 // The search lives in the address, so Back, reload and "Quay lại danh sách" keep it.
@@ -95,12 +97,14 @@ onMounted(async () => {
   void restoreSearch();
   await Promise.all([
     loadAll().then(() => {
+      totalOrgans.value = organs.value.length;
+      totalDiagnoses.value = diagnoses.value.length;
       return loadCategoryCounts();
     }).catch(() => { catalogError.value = true; }),
     count({ status: ["published"] }).then(result => {
       totalCases.value = result;
     }).catch(() => { catalogError.value = true; }),
-    latestPublished(12).then(result => {
+    latestPublished(4).then(result => {
       latestCases.value = result.map((row: any) => ({
         version_id: row.id,
         organ_name: row.organ?.name || tr("Chưa rõ cơ quan"),
@@ -203,7 +207,7 @@ const loadMore = async () => {
   }
 };
 
-// The results sit under the search box. Move there only when they are off screen.
+// The results sit under the search panel. Move there only when they are off screen.
 const scrollToResults = () => {
   nextTick(() => {
     const top = document.getElementById("results")?.getBoundingClientRect().top;
@@ -220,6 +224,13 @@ const handleQuickSearch = async () => {
 const showAllCases = async () => {
   clearFilters();
   browseAll.value = true;
+  await nextTick();
+  await handleQuickSearch();
+};
+
+const searchFor = async (term: string) => {
+  clearFilters();
+  keyword.value = term;
   await nextTick();
   await handleQuickSearch();
 };
@@ -314,7 +325,7 @@ const getDiagnosisName = (rowOrId: any) => {
 };
 
 const parts = (row: any) => diagnosisParts(getDiagnosisName(row));
-const listedRows = computed(() => (showResults.value ? rows.value : latestCases.value));
+const caseName = (row: any) => (english.value && parts(row).english) || parts(row).name;
 
 // Preview dialog
 const previewDialog = ref(false);
@@ -367,61 +378,73 @@ const featuredCategories = [
   {
     icon: "mdi-heart-pulse",
     title: "Tim mạch",
+    color: "#e74c3c",
     organs: ["Tim"],
   },
   {
     icon: "mdi-lungs",
     title: "Hô hấp",
+    color: "#3498db",
     organs: ["Phế quản - Phổi"],
   },
   {
     icon: "mdi-stomach",
     title: "Tiêu hóa",
+    color: "#27ae60",
     organs: ["Thực quản", "Dạ dày", "Đại tràng", "Tiêu hoá chung", "Gan - Mật", "Tuyến tuỵ"],
   },
   {
     icon: "mdi-brain",
     title: "Thần kinh",
+    color: "#9b59b6",
     organs: ["Thần kinh trung ương"],
   },
   {
     icon: "mdi-bone",
     title: "Cơ xương khớp",
+    color: "#f39c12",
     organs: ["Xương", "Sụn", "Mô mềm"],
   },
   {
     icon: "mdi-water",
     title: "Tiết niệu - Nam khoa",
+    color: "#1abc9c",
     organs: ["Thận - Niệu quản", "Sinh thiết thận", "Bàng quang", "Tuyến tiền liệt", "Tinh hoàn", "Dương vật"],
   },
   {
     icon: "mdi-ribbon",
     title: "Vú - Phụ khoa",
+    color: "#d6457f",
     organs: ["Tuyến vú", "Tử cung", "Buồng trứng", "Âm hộ - Âm đạo"],
   },
   {
     icon: "mdi-hand-back-left-outline",
     title: "Da",
+    color: "#c0785a",
     organs: ["Da & TP phụ thuộc"],
   },
   {
     icon: "mdi-ear-hearing",
     title: "Đầu cổ - Mắt",
+    color: "#4f6bd8",
     organs: ["Tai mũi họng", "Răng hàm mặt", "Tuyến nước bọt", "Mắt"],
   },
   {
     icon: "mdi-butterfly-outline",
     title: "Nội tiết",
+    color: "#7f8c2d",
     organs: ["Tuyến giáp", "Tuyến thượng thận", "Tuyến yên"],
   },
   {
     icon: "mdi-blood-bag",
     title: "Hạch - Lách - Ức",
+    color: "#a93226",
     organs: ["Hạch", "Lách", "Tuyến ức"],
   },
   {
     icon: "mdi-dots-horizontal",
     title: "Khác",
+    color: "#64748b",
     organs: [],
   },
 ];
@@ -440,135 +463,360 @@ const loadCategoryCounts = async () => {
   }));
 };
 
+// The organ filter offers each group as one choice, and shows a fully selected
+// group as one chip. selectedOrgans always holds the single organs.
+const organGroups = computed(() => featuredCategories
+  .map((category, index) => ({ id: `group-${index}`, name: tr(category.title), ids: categoryOrganIds(category.organs) }))
+  .filter(group => group.ids.length > 1));
+const organChoices = computed(() => [
+  ...organGroups.value.map(group => ({
+    id: group.id,
+    name: group.name,
+    members: group.ids.map(id => getOrganName(id)).join(", "),
+  })),
+  ...organs.value.map(organ => ({ id: organ.id, name: organ.name, members: undefined })),
+]);
+const organFilter = computed<(string | number)[]>({
+  get: () => {
+    const chosen = new Set(selectedOrgans.value);
+    const groups = organGroups.value.filter(group => group.ids.every(id => chosen.has(id)));
+    const grouped = new Set(groups.flatMap(group => group.ids));
+    return [...groups.map(group => group.id), ...selectedOrgans.value.filter(id => !grouped.has(id))];
+  },
+  set: (values) => {
+    const shown = organFilter.value;
+    const single = values.filter((value): value is number => typeof value === "number");
+    const added = single.filter(id => !shown.includes(id));
+    // Picking one organ of a chosen group narrows the filter to that organ.
+    const groups = organGroups.value.filter(group => values.includes(group.id) && !group.ids.some(id => added.includes(id)));
+    selectedOrgans.value = [...new Set([...groups.flatMap(group => group.ids), ...single])];
+  },
+});
+
 const latestCases = ref<any[]>([]);
+const popularSearches = ["Ung thư phổi", "Viêm gan", "U lympho"];
+
+const highlights = [
+  { icon: "mdi-magnify", label: "Tìm được cả khi gõ không dấu" },
+  { icon: "mdi-filter-variant", label: "Lọc theo cơ quan, chẩn đoán" },
+  { icon: "mdi-school-outline", label: "Dùng cho học tập" },
+];
 </script>
 
 <template>
-  <div class="library-page">
-    <PageHeader
-      :title="tr('Thư viện ca bệnh')"
-      :description="totalCases
-        ? label(`${totalCases.toLocaleString('vi-VN')} ca đã công bố, kèm mô tả vi thể và kết luận.`, `${totalCases.toLocaleString('en')} published cases with microscopic description and conclusion.`)
-        : tr('Ca đã công bố, kèm mô tả vi thể và kết luận.')"
-    >
-      <form class="library-search" role="search" @submit.prevent="handleQuickSearch">
-        <v-text-field
-          v-model="keyword"
-          :label="tr('Tên bệnh hoặc mô tả vi thể')"
-          :placeholder="tr('Gõ không dấu vẫn tìm được')"
-          prepend-inner-icon="mdi-magnify"
-          class="keyword-field"
-          hide-details
-          clearable
-        />
-        <v-autocomplete
-          v-model="selectedOrgans"
-          multiple
-          chips
-          closable-chips
-          :items="organs"
-          item-title="name"
-          item-value="id"
-          :label="tr('Cơ quan')"
-          variant="outlined"
-          density="comfortable"
-          hide-details
-          clearable
-          :custom-filter="vietnameseFilter"
-        />
-        <v-autocomplete
-          v-model="selectedDiagnosis"
-          :items="diagnoses"
-          item-title="name"
-          item-value="id"
-          :label="tr('Chẩn đoán')"
-          variant="outlined"
-          density="comfortable"
-          hide-details
-          clearable
-          :custom-filter="vietnameseFilter"
-        />
-        <v-btn type="submit" color="primary" size="large" :loading="loading">{{ tr('Tìm') }}</v-btn>
-      </form>
-    </PageHeader>
+  <div class="pathology-library" :class="{ embedded }">
+    <div class="main-content">
+      <!-- Hero Section -->
+      <section class="hero-section">
+        <v-container>
+          <v-row align="center" class="hero-row">
+            <!-- Left: Content -->
+            <v-col cols="12" lg="6" class="hero-content">
+              <!-- Trust badges -->
+              <div class="trust-badges mb-6 animate-fade-in">
+                <div
+                  class="trust-badge"
+                  v-for="(t, i) in highlights"
+                  :key="i"
+                >
+                  <v-icon size="14" color="accent" class="mr-1">{{
+                    t.icon
+                  }}</v-icon>
+                  <span>{{ tr(t.label) }}</span>
+                </div>
+              </div>
 
-    <div class="library-body">
-      <nav class="organ-list" :class="{ searching: hasCriteria }" :aria-label="tr('Cơ quan')">
-        <h2>{{ tr('Cơ quan') }}</h2>
-        <ul>
-          <li>
-            <button type="button" :class="{ active: browseAll && !selectedOrgans.length }" @click="showAllCases">
-              <v-icon size="19">mdi-view-list-outline</v-icon>
-              <span>{{ tr('Tất cả ca') }}</span>
-              <small>{{ totalCases?.toLocaleString("vi-VN") ?? "–" }}</small>
-            </button>
-          </li>
-          <li v-for="(category, index) in featuredCategories" :key="category.title">
-            <button type="button" :class="{ active: activeCategory === index }" :aria-pressed="activeCategory === index" @click="showCategory(index)">
-              <v-icon size="19">{{ category.icon }}</v-icon>
-              <span>{{ tr(category.title) }}</span>
-              <small>{{ categoryCounts[index] ?? "–" }}</small>
-            </button>
-          </li>
-        </ul>
-      </nav>
+              <h1 class="hero-title animate-slide-up">
+                {{ tr('Thư viện') }}<br />
+                <span class="highlight">{{ tr('Mô Bệnh Học') }}</span>
+              </h1>
 
-      <section id="results" class="results" aria-live="polite">
-        <v-alert v-if="catalogError" type="warning" variant="tonal" density="compact" class="mb-4">
-          {{ tr('Một phần danh mục hoặc thống kê chưa tải được. Bạn vẫn có thể thử tìm theo từ khóa.') }}
-        </v-alert>
+              <p class="hero-description animate-slide-up delay-1">
+                {{ tr('Tra cứu ca mô bệnh học đã công bố theo cơ quan, chẩn đoán hoặc mô tả vi thể.') }}
+              </p>
 
-        <header class="results-header">
-          <h2>{{ showResults ? resultHeading : tr('Ca mới cập nhật') }}</h2>
-          <span v-if="showResults">{{ resultCountLabel }}</span>
-          <v-btn v-if="hasCriteria" variant="text" size="small" color="primary" prepend-icon="mdi-close" @click="clearFilters">
-            {{ tr('Xóa bộ lọc') }}
-          </v-btn>
-        </header>
-        <v-progress-linear v-if="loading" indeterminate color="primary" :aria-label="tr('Đang tìm ca bệnh')" />
+              <!-- Quick Search -->
+              <div class="quick-search animate-slide-up delay-2">
+                <v-text-field
+                  v-model="keyword"
+                  :placeholder="tr('Tìm kiếm mẫu bệnh, chẩn đoán, mô tả...')"
+                  variant="solo"
+                  bg-color="white"
+                  hide-details
+                  rounded="pill"
+                  class="search-field hero-field"
+                  @keyup.enter="handleQuickSearch"
+                >
+                  <template #prepend-inner>
+                    <v-icon color="grey" class="ml-2">mdi-magnify</v-icon>
+                  </template>
+                  <template #append-inner>
+                    <v-btn
+                      color="primary"
+                      rounded="pill"
+                      class="search-btn"
+                      size="small"
+                      @click="handleQuickSearch"
+                    >
+                      {{ tr('Tìm kiếm') }}
+                    </v-btn>
+                  </template>
+                </v-text-field>
 
-        <v-alert v-if="!loading && searchError" type="error" variant="tonal" role="alert">
-          {{ tr('Không thể tải kết quả tìm kiếm.') }}
-          <v-btn variant="text" @click="performSearch">{{ tr('Thử lại') }}</v-btn>
-        </v-alert>
+                <!-- Popular searches -->
+                <div class="popular-searches mt-4">
+                  <span class="label">{{ tr('Phổ biến:') }}</span>
+                  <v-chip
+                    v-for="popular in popularSearches"
+                    :key="popular"
+                    size="small"
+                    variant="tonal"
+                    color="white"
+                    class="mx-1"
+                    @click="searchFor(popular)"
+                    >{{ popular }}</v-chip
+                  >
+                </div>
+              </div>
 
-        <ul v-if="!loading && !searchError && listedRows.length" class="case-list">
-          <li v-for="row in listedRows" :id="`case-${row.version_id}`" :key="row.version_id || row.id" @click="openRow($event, row)">
-            <div class="case-text">
-              <h3>
-                <a :href="casePath(row.version_id)" class="case-title" aria-haspopup="dialog">
-                  {{ english && parts(row).english ? parts(row).english : parts(row).name }}
+              <!-- Stats Row -->
+              <div class="stats-row animate-slide-up delay-3">
+                <div class="stat-box">
+                  <div class="stat-value">{{ totalCases?.toLocaleString("vi-VN") ?? "–" }}</div>
+                  <div class="stat-label">{{ tr('Mẫu bệnh phẩm') }}</div>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ totalOrgans?.toLocaleString("vi-VN") ?? "–" }}</div>
+                  <div class="stat-label">{{ tr('Hệ cơ quan') }}</div>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-box">
+                  <div class="stat-value">{{ totalDiagnoses?.toLocaleString("vi-VN") ?? "–" }}</div>
+                  <div class="stat-label">{{ tr('Chẩn đoán') }}</div>
+                </div>
+              </div>
+            </v-col>
+
+            <!-- Right: Featured Cards -->
+            <v-col cols="12" lg="6" class="hero-visual">
+              <div class="featured-grid">
+                <p v-if="latestCases.length" class="latest-heading">{{ tr('Ca mới cập nhật') }}</p>
+                <a
+                  v-for="(latest, idx) in latestCases"
+                  :key="latest.version_id"
+                  :href="casePath(latest.version_id)"
+                  class="case-title specimen-card animate-pop"
+                  :style="{ animationDelay: `${0.3 + idx * 0.1}s` }"
+                  aria-haspopup="dialog"
+                  @click="openRow($event, latest)"
+                >
+                  <div class="specimen-icon">
+                    <v-icon color="white">mdi-flask</v-icon>
+                  </div>
+                  <div class="specimen-info">
+                    <div class="specimen-title">{{ caseName(latest) }}</div>
+                    <div class="specimen-meta">
+                      <v-icon size="14">mdi-folder</v-icon>
+                      {{ getOrganName(latest) }}
+                      <v-icon size="14" class="ml-2">mdi-calendar</v-icon>
+                      {{ new Date(latest.updated_at).toLocaleDateString("vi-VN") }}
+                    </div>
+                  </div>
+                  <v-icon size="20" color="white" class="arrow-icon">mdi-chevron-right</v-icon>
                 </a>
-              </h3>
-              <p v-if="parts(row).english" class="case-english">{{ english ? parts(row).name : parts(row).english }}</p>
-              <p v-if="row.microscopic_description" class="case-excerpt">{{ row.microscopic_description.slice(0, 320) }}</p>
-              <p class="case-meta">
-                <span><v-icon size="16">mdi-map-marker-outline</v-icon>{{ getOrganName(row) }}</span>
-                <span v-if="parts(row).icdo"><v-icon size="16">mdi-code-tags</v-icon>ICD-O {{ parts(row).icdo }}</span>
-                <span v-if="!showResults && row.updated_at"><v-icon size="16">mdi-calendar-outline</v-icon>{{ new Date(row.updated_at).toLocaleDateString('vi-VN') }}</span>
+              </div>
+            </v-col>
+          </v-row>
+        </v-container>
+      </section>
+
+      <!-- Categories Section -->
+      <section class="categories-section" id="categories">
+        <v-container>
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">{{ tr('Khám phá theo Hệ cơ quan') }}</h2>
+              <p class="section-subtitle">
+                {{ tr('Chọn danh mục để xem các mẫu bệnh phẩm liên quan') }}
               </p>
             </div>
-            <v-btn variant="outlined" color="primary" size="small" :to="casePath(row.version_id)" @click="rememberCase(row.version_id)">{{ tr('Mở trang ca') }}</v-btn>
-          </li>
-        </ul>
+            <v-btn
+              variant="text"
+              color="white"
+              append-icon="mdi-arrow-right"
+              class="d-none d-sm-flex"
+              @click="showAllCases"
+            >
+              {{ tr('Xem tất cả') }}
+            </v-btn>
+          </div>
 
-        <div v-if="showResults && !loading && hasMore" class="more-cases">
-          <v-alert v-if="loadMoreError" type="error" variant="tonal" role="alert" class="mb-4">
-            {{ tr('Không tải thêm được kết quả. Vui lòng thử lại.') }}
+          <OrganTiles
+            :items="featuredCategories.map((category, index) => ({ id: index, title: tr(category.title), icon: category.icon, color: category.color, count: categoryCounts[index] == null ? null : label(`${categoryCounts[index]} mẫu`, `${categoryCounts[index]} cases`) }))"
+            :active="activeCategory"
+            :label="tr('Hệ cơ quan')"
+            @select="showCategory(Number($event))"
+          />
+        </v-container>
+      </section>
+
+      <!-- Advanced Search Section -->
+      <section class="search-section">
+        <v-container>
+          <v-card class="search-panel" elevation="8">
+            <v-card-text class="pa-6 pa-md-8">
+              <div class="d-flex align-center mb-6">
+                <div class="search-panel-icon">
+                  <v-icon color="white" size="24">mdi-filter-variant</v-icon>
+                </div>
+                <div class="ml-4">
+                  <div class="text-h6 font-weight-bold">{{ tr('Tìm kiếm nâng cao') }}</div>
+                  <div class="text-caption text-grey-darken-2">
+                    {{ tr('Lọc theo nhiều tiêu chí để tìm chính xác mẫu bệnh phẩm bạn cần') }}
+                  </div>
+                </div>
+              </div>
+
+              <v-row>
+                <v-col cols="12" md="3">
+                  <v-text-field
+                    v-model="keyword"
+                    :label="tr('Từ khóa')"
+                    :placeholder="tr('Nhập từ khóa...')"
+                    prepend-inner-icon="mdi-magnify"
+                    variant="outlined"
+                    density="comfortable"
+                    hide-details
+                    clearable
+                  />
+                </v-col>
+                <v-col cols="12" sm="6" md="4">
+                  <v-autocomplete
+                    v-model="organFilter"
+                    multiple
+                    chips
+                    closable-chips
+                    :items="organChoices"
+                    item-title="name"
+                    item-value="id"
+                    :item-props="(item: any) => ({ subtitle: item.members })"
+                    :label="tr('Cơ quan')"
+                    prepend-inner-icon="mdi-human"
+                    variant="outlined"
+                    density="comfortable"
+                    hide-details
+                    clearable
+                    :custom-filter="vietnameseFilter"
+                  />
+                </v-col>
+                <v-col cols="12" sm="6" md="3">
+                  <v-autocomplete
+                    v-model="selectedDiagnosis"
+                    :items="diagnoses"
+                    item-title="name"
+                    item-value="id"
+                    :label="tr('Chẩn đoán')"
+                    prepend-inner-icon="mdi-bacteria"
+                    variant="outlined"
+                    density="comfortable"
+                    hide-details
+                    clearable
+                    :custom-filter="vietnameseFilter"
+                  />
+                </v-col>
+                <v-col cols="12" md="2">
+                  <v-btn
+                    color="primary"
+                    size="large"
+                    block
+                    rounded="lg"
+                    :loading="loading"
+                    @click="performSearch"
+                  >
+                    <v-icon start>mdi-magnify</v-icon>
+                    {{ tr('Tìm kiếm') }}
+                  </v-btn>
+                </v-col>
+              </v-row>
+
+              <div v-if="hasCriteria" class="mt-4 d-flex align-center">
+                <v-chip
+                  color="error"
+                  variant="tonal"
+                  size="small"
+                  @click="clearFilters"
+                  prepend-icon="mdi-close"
+                >
+                  {{ tr('Xóa tất cả bộ lọc') }}
+                </v-chip>
+                <v-chip
+                  color="primary"
+                  variant="flat"
+                  size="small"
+                  class="ml-2"
+                >
+                  {{ resultCountLabel }}
+                </v-chip>
+              </div>
+            </v-card-text>
+          </v-card>
+        </v-container>
+      </section>
+
+      <v-container v-if="catalogError">
+        <v-alert type="warning" color="#ffcc80" variant="tonal" density="compact">
+          {{ tr('Một phần danh mục hoặc thống kê chưa tải được. Bạn vẫn có thể thử tìm theo từ khóa.') }}
+        </v-alert>
+      </v-container>
+
+      <!-- Results Section -->
+      <section v-if="showResults" id="results" class="results-section" aria-live="polite">
+        <v-container>
+          <div class="results-header">
+            <h2 class="section-title">{{ resultHeading }}</h2>
+            <span>{{ resultCountLabel }}</span>
+          </div>
+
+          <v-alert v-if="!loading && searchError" type="error" role="alert">
+            {{ tr('Không thể tải kết quả tìm kiếm.') }}
+            <v-btn variant="text" @click="performSearch">{{ tr('Thử lại') }}</v-btn>
           </v-alert>
-          <v-btn color="primary" variant="outlined" size="large" :loading="loadingMore" @click="loadMore">
-            {{ tr('Xem thêm ca') }}
-          </v-btn>
-        </div>
+          <v-progress-linear v-if="loading" indeterminate color="accent" :aria-label="tr('Đang tìm ca bệnh')" />
 
-        <div v-if="showResults && !loading && !searchError && rows.length === 0" class="empty-state">
-          <h3>{{ tr('Không có ca nào khớp') }}</h3>
-          <p>{{ tr('Thử từ khóa ngắn hơn, bỏ bớt bộ lọc, hoặc tìm trong các kho khác.') }}</p>
-          <v-btn variant="outlined" color="primary" @click="clearFilters">{{ tr('Xóa bộ lọc') }}</v-btn>
-          <v-btn v-if="keyword?.trim() && !embedded" variant="text" color="primary" :to="{ path: '/search', query: { q: keyword.trim() } }">
-            {{ tr('Tìm trong mọi kho') }}
-          </v-btn>
-        </div>
+          <v-row v-if="!loading && !searchError && rows.length > 0">
+            <v-col v-for="row in rows" :id="`case-${row.version_id}`" :key="row.version_id || row.id" cols="12" sm="6" lg="4">
+              <article class="result-card" @click="openRow($event, row)">
+                <v-chip size="small" color="teal-darken-3" variant="tonal" prepend-icon="mdi-human">{{ getOrganName(row) }}</v-chip>
+                <h3><a :href="casePath(row.version_id)" class="case-title" aria-haspopup="dialog">{{ caseName(row) }}</a></h3>
+                <p v-if="parts(row).english" class="result-english">{{ english ? parts(row).name : parts(row).english }}</p>
+                <p v-if="row.microscopic_description" class="result-description">{{ row.microscopic_description.slice(0, 320) }}</p>
+                <footer>
+                  <span>{{ parts(row).icdo && `ICD-O ${parts(row).icdo}` }}</span>
+                  <v-btn variant="text" color="primary" size="small" :to="casePath(row.version_id)" @click="rememberCase(row.version_id)">{{ tr('Mở trang ca') }}</v-btn>
+                </footer>
+              </article>
+            </v-col>
+          </v-row>
+
+          <div v-if="!loading && hasMore" class="text-center mt-8">
+            <v-alert v-if="loadMoreError" type="error" role="alert" class="mb-4 text-left">
+              {{ tr('Không tải thêm được kết quả. Vui lòng thử lại.') }}
+            </v-alert>
+            <v-btn color="accent" size="large" rounded="pill" :loading="loadingMore" @click="loadMore">
+              {{ tr('Xem thêm ca') }}
+            </v-btn>
+          </div>
+
+          <div v-if="!loading && !searchError && rows.length === 0" class="empty-state">
+            <h3>{{ tr('Không có ca nào khớp') }}</h3>
+            <p>{{ tr('Thử từ khóa ngắn hơn, bỏ bớt bộ lọc, hoặc tìm trong các kho khác.') }}</p>
+            <v-btn variant="outlined" color="primary" @click="clearFilters">{{ tr('Xóa bộ lọc') }}</v-btn>
+            <v-btn v-if="keyword?.trim() && !embedded" variant="text" color="primary" :to="{ path: '/search', query: { q: keyword.trim() } }">
+              {{ tr('Tìm trong mọi kho') }}
+            </v-btn>
+          </div>
+        </v-container>
       </section>
     </div>
 
@@ -607,40 +855,280 @@ const latestCases = ref<any[]>([]);
 </template>
 
 <style scoped>
-.library-search { margin-top: 18px; display: grid; grid-template-columns: minmax(260px, 1.5fr) minmax(200px, 1fr) minmax(200px, 1fr) auto; align-items: center; gap: 10px; }
-.library-body { width: min(var(--page-width), 100%); margin: 0 auto; padding: 26px var(--page-gutter) 56px; display: grid; grid-template-columns: 252px minmax(0, 1fr); align-items: start; gap: 40px; }
-ul { margin: 0; padding: 0; list-style: none; }
+/* ===========================
+   BASE & LAYOUT
+   =========================== */
+.pathology-library :deep(.v-container) { max-width: var(--page-width); padding-inline: var(--page-gutter); }
 
-.organ-list { position: sticky; top: 92px; }
-.embedded .organ-list { top: 16px; }
-.organ-list h2 { margin: 0 0 8px; font-size: 1.15rem; }
-.organ-list button { width: 100%; min-height: 40px; padding: 7px 10px; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--ink); background: transparent; border: 0; border-radius: 5px; font: 500 .95rem/1.35 var(--font-body); text-align: left; cursor: pointer; }
-.organ-list button .v-icon { color: var(--teal); }
-.organ-list button small { color: var(--ink-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.organ-list button:hover { background: #dfe9ed; }
-.organ-list button.active { color: #fff; background: #17455c; }
-.organ-list button.active .v-icon, .organ-list button.active small { color: #fff; }
+.main-content {
+  position: relative;
+  z-index: 10;
+}
 
-.results { min-width: 0; scroll-margin-top: 84px; }
-.results-header { min-height: 40px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-.results-header h2 { margin: 0; font-size: 1.5rem; line-height: 1.3; overflow-wrap: anywhere; }
-.results-header > span { color: var(--ink-muted); font-size: .95rem; }
-.results-header .v-btn { align-self: center; margin-left: auto; }
+/* ===========================
+   HERO SECTION
+   =========================== */
+.hero-section {
+  padding-top: 72px;
+  padding-bottom: 60px;
+  min-height: calc(100vh - 68px);
+  display: flex;
+  align-items: center;
+}
 
-.case-list { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
-.case-list li { padding: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 24px; border-top: 1px solid var(--line); scroll-margin: 90px; cursor: pointer; }
-.case-list li:hover { background: #f6fafa; }
-.case-list li:first-child { border-top: 0; }
-.case-list .v-btn { font-size: .875rem; }
-.case-list h3 { margin: 0; font: 600 1.0625rem/1.45 var(--font-body); letter-spacing: 0; }
-.case-list h3 a { color: var(--ink); }
-.case-list h3 a:hover { color: #0b5f73; text-decoration: underline; text-underline-offset: 3px; }
-.case-english { margin: 1px 0 0; color: #3b5a69; font-size: .95rem; font-style: italic; line-height: 1.5; }
-.case-excerpt { max-width: 92ch; margin: 7px 0 0; display: -webkit-box; overflow: hidden; color: #42555f; font-size: .95rem; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.case-meta { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--ink-muted); font-size: .875rem; }
-.case-meta span { display: inline-flex; align-items: center; gap: 5px; }
-.more-cases { padding-top: 24px; text-align: center; }
-.empty-state { padding: 36px 24px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.pathology-library.embedded .hero-section {
+  min-height: 720px;
+  padding-top: 38px;
+}
+
+.pathology-library.embedded .hero-content {
+  padding-top: 8px;
+}
+
+.hero-content {
+  padding-right: 40px;
+}
+
+.trust-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.trust-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 50px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.hero-title {
+  font-family: var(--font-heading);
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  font-weight: 700;
+  color: white;
+  line-height: 1.1;
+  margin-bottom: 24px;
+}
+
+.hero-title .highlight {
+  background: linear-gradient(135deg, #c9a227, #f6d365);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero-description {
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.8;
+  margin-bottom: 32px;
+  max-width: 500px;
+}
+
+/* Quick Search */
+.quick-search {
+  max-width: 520px;
+  margin-bottom: 40px;
+}
+
+.search-field :deep(.v-field) {
+  padding-right: 8px;
+}
+
+.search-btn {
+  padding: 0 20px !important;
+}
+
+.popular-searches {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.85rem;
+}
+
+.popular-searches .label {
+  margin-right: 8px;
+}
+
+/* Stats Row */
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 24px 32px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  max-width: fit-content;
+}
+
+.stat-box {
+  text-align: center;
+}
+
+.stat-value {
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  font-weight: 700;
+  color: #c9a227;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 4px;
+}
+
+.stat-divider {
+  width: 1px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Featured Grid */
+.featured-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-left: 40px;
+}
+
+.latest-heading {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.specimen-card {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.specimen-card:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: translateX(8px);
+}
+
+.specimen-icon {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #c9a227, #d4af37);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.specimen-info {
+  flex: 1;
+  margin-left: 16px;
+}
+
+.specimen-title {
+  font-weight: 600;
+  color: white;
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.specimen-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.arrow-icon {
+  opacity: 0.5;
+  transition: all 0.3s ease;
+}
+
+.specimen-card:hover .arrow-icon {
+  opacity: 1;
+  transform: translateX(4px);
+}
+
+/* ===========================
+   CATEGORIES SECTION
+   =========================== */
+.categories-section {
+  padding: 80px 0;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 40px;
+}
+
+.section-title {
+  font-family: var(--font-heading);
+  font-size: 1.8rem;
+  font-weight: 600;
+  color: white;
+  margin-bottom: 8px;
+}
+
+.section-subtitle {
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ===========================
+   SEARCH SECTION
+   =========================== */
+.search-section {
+  padding: 60px 0;
+}
+
+.search-panel .text-h6 { font-family: var(--font-heading) !important; font-size: 1.4rem !important; }
+.search-panel .text-caption { font-family: var(--font-body) !important; font-size: .9rem !important; }
+.search-panel {
+  background: white;
+  border-radius: 24px !important;
+}
+
+.search-panel-icon {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #1a365d, #2d4a3e);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===========================
+   RESULTS SECTION
+   =========================== */
+.results-section { padding: 20px 0 80px; scroll-margin-top: 66px; }
+.results-header { margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; color: rgba(255, 255, 255, 0.82); }
+.results-header .section-title { margin: 0; overflow-wrap: anywhere; }
+.result-card { height: 100%; padding: 18px 20px 12px; display: flex; flex-direction: column; align-items: flex-start; background: #fff; border-radius: 14px; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.result-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
+.result-card h3 { margin: 10px 0 0; font: 600 1.2rem/1.4 var(--font-heading); }
+.result-card h3 a { color: #1a365d; }
+.result-card h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.result-english { margin: 2px 0 0; color: #3b5a69; font-style: italic; line-height: 1.5; }
+.result-description { margin: 8px 0 0; display: -webkit-box; overflow: hidden; color: #42505f; font-size: 0.95rem; line-height: 1.65; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.result-card footer { width: 100%; margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; color: var(--ink-muted); font-size: 0.875rem; }
+.empty-state { padding: 36px 24px; background: #fff; border-radius: 14px; }
 .empty-state h3 { margin: 0; font-size: 1.3rem; }
 .empty-state p { margin: 6px 0 16px; color: var(--ink-muted); }
 
@@ -652,22 +1140,98 @@ ul { margin: 0; padding: 0; list-style: none; }
 .preview-section p { margin: 4px 0 0; color: #22343d; font-size: 1rem; line-height: 1.7; white-space: pre-wrap; }
 .preview-actions { padding: 12px 24px; }
 
-@media (max-width: 1100px) {
-  .library-search { grid-template-columns: 1fr 1fr auto; }
-  .keyword-field { grid-column: 1 / -1; }
+
+/* ===========================
+   ANIMATIONS
+   =========================== */
+.animate-fade-in {
+  animation: fadeIn 0.8s ease forwards;
 }
-@media (max-width: 860px) {
-  .library-body { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .organ-list { position: static; }
-  /* While searching, the results come first; the organ filter above does the same job. */
-  .organ-list.searching { display: none; }
-  .organ-list ul { display: flex; flex-wrap: wrap; gap: 7px; }
-  .organ-list button { width: auto; min-height: 38px; grid-template-columns: auto auto; gap: 8px; background: #fff; border: 1px solid var(--line); }
-  .organ-list button .v-icon { display: none; }
+
+.animate-slide-up {
+  opacity: 0;
+  transform: translateY(30px);
+  animation: slideUp 0.8s ease forwards;
 }
-@media (max-width: 560px) {
-  .library-search { grid-template-columns: 1fr; }
-  .case-list li { padding: 16px; grid-template-columns: minmax(0, 1fr); }
-  .case-list li .v-btn { justify-self: start; }
+
+.animate-slide-up.delay-1 {
+  animation-delay: 0.15s;
+}
+
+.animate-slide-up.delay-2 {
+  animation-delay: 0.3s;
+}
+
+.animate-slide-up.delay-3 {
+  animation-delay: 0.45s;
+}
+
+.animate-pop {
+  opacity: 0;
+  transform: scale(0.95);
+  animation: popIn 0.5s ease forwards;
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes popIn {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ===========================
+   RESPONSIVE
+   =========================== */
+@media (max-width: 960px) {
+  .hero-content {
+    padding-right: 12px;
+    text-align: center;
+  }
+
+  .trust-badges {
+    justify-content: center;
+  }
+
+  .hero-description {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .quick-search {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .stats-row {
+    margin: 0 auto;
+    padding: 18px;
+    gap: 16px;
+  }
+
+  .featured-grid {
+    padding-left: 0;
+    text-align: left;
+  }
+
+  .popular-searches {
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in, .animate-slide-up, .animate-pop { opacity: 1; transform: none; animation: none; }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { organTileStyle } from '~/utils/organTiles'
 import { computed, ref, watch } from 'vue'
 import {
   IHC_LOCALIZATION_OPTIONS,
@@ -201,6 +202,19 @@ const markerOrganItems = computed(() => {
   return [{ value: 'all', title: tr('Tất cả cơ quan / mô') }, ...organs.map(value => ({ value, title: value }))]
 })
 
+const markerOrganTiles = computed(() => markerOrganItems.value.map(({ value, title }) => ({
+  id: value,
+  title,
+  ...organTileStyle(value),
+  count: `${value === 'all' ? markerAtlasStats.value.markers : IHC_MARKER_ATLAS.filter(item => item.organs.includes(value)).length} ${tr('dấu ấn')}`,
+})))
+const showResults = async () => {
+  await nextTick()
+  document.getElementById('hmmd-results')?.scrollIntoView({ block: 'start' })
+}
+const chooseMarkerOrgan = (id: string | number) => { markerOrgan.value = String(id); void showResults() }
+const chooseCaseOrgan = (id: string | number) => { organ.value = String(id); void showResults() }
+
 const markerSearchTextFor = (item: typeof markerCatalogItems[number]) => normalize([
   item.entry.name,
   item.entry.fullNameEn,
@@ -315,6 +329,18 @@ const organItems = computed(() => {
   ]
 })
 
+const caseOrganTiles = computed(() => organItems.value.map(({ value, title }) => ({
+  id: value,
+  title: tr(organLabels[value] || value),
+  ...organTileStyle(value),
+  count: `${title.match(/\(([^()]*)\)$/)?.[1]} ${tr('ca')}`,
+})))
+const headerStats = computed(() => [
+  { value: markerAtlasStats.value.markers, label: tr('Dấu ấn') },
+  { value: markerAtlasStats.value.imagePairs, label: tr('Cặp ảnh mô') },
+  { value: markerAtlasStats.value.sources, label: tr('Nguồn đối chiếu') },
+])
+
 const markerItems = computed(() => {
   const variants = new Map<string, { title: string, value: string, key: string, count: number }>()
   for (const item of cases.value) {
@@ -413,16 +439,21 @@ watch(activeMode, mode => {
 
 <template>
   <div class="hmmd-page">
-    <PageHeader :title="tr('Hóa mô miễn dịch')" :description="tr('Kiểu bắt màu, ý nghĩa theo cơ quan và bẫy diễn giải của từng dấu ấn, đối chiếu với nguồn chuyên ngành.')">
+    <PageHeader :title="tr('Hóa mô')" :highlight="tr('miễn dịch')" :stats="headerStats" :description="tr('Kiểu bắt màu, ý nghĩa theo cơ quan và bẫy diễn giải của từng dấu ấn, đối chiếu với nguồn chuyên ngành.')">
       <template #tabs>
-        <v-tabs v-model="activeMode" class="view-tabs" color="primary" :aria-label="tr('Các phần của Hóa mô miễn dịch')">
+        <v-tabs v-model="activeMode" class="view-tabs" color="accent" :aria-label="tr('Các phần của Hóa mô miễn dịch')">
           <v-tab value="atlas">{{ tr('Tra dấu ấn') }}</v-tab>
           <v-tab value="cases">{{ tr('Tra ca theo dấu ấn') }}</v-tab>
         </v-tabs>
       </template>
     </PageHeader>
 
-    <div class="hmmd-body">
+    <div v-if="activeMode === 'atlas' || cases.length" class="organ-picker">
+      <v-text-field v-if="activeMode === 'atlas'" v-model="markerQuery" class="hero-field" variant="solo" rounded="pill" prepend-inner-icon="mdi-magnify" :aria-label="tr('Tên dấu ấn, tên gen hoặc mô')" :placeholder="tr('Tên dấu ấn, tên gen hoặc mô')" clearable hide-details />
+      <OrganTiles v-if="activeMode === 'atlas'" :items="markerOrganTiles" :active="markerOrgan" :label="tr('Cơ quan / mô')" compact @select="chooseMarkerOrgan" />
+      <OrganTiles v-else :items="caseOrganTiles" :active="organ" :label="tr('Cơ quan')" compact @select="chooseCaseOrgan" />
+    </div>
+    <div id="hmmd-results" class="page-panel hmmd-body">
     <p class="data-notice">
       <v-icon size="18">mdi-information-outline</v-icon>
       <span>{{ tr('Công cụ hỗ trợ học tập, không phải quy tắc chẩn đoán. Luôn diễn giải HMMD cùng hình thái, chứng nội, clone kháng thể, quy trình phòng xét nghiệm và bối cảnh lâm sàng.') }}</span>
@@ -430,14 +461,6 @@ watch(activeMode, mode => {
 
     <template v-if="activeMode === 'atlas'">
       <section class="marker-toolbar">
-        <v-text-field
-          v-model="markerQuery"
-          :label="tr('Tên dấu ấn, tên gen hoặc mô')"
-          :placeholder="tr('Ví dụ: TTF-1, CK7, thụ thể estrogen')"
-          prepend-inner-icon="mdi-magnify"
-          clearable
-          hide-details
-        />
         <v-select v-model="markerOrgan" :items="markerOrganItems" :label="tr('Cơ quan / mô')" hide-details />
         <v-select v-model="localizationFilter" :items="localizationOptions" :label="tr('Vị trí bắt màu')" hide-details />
       </section>
@@ -751,9 +774,7 @@ watch(activeMode, mode => {
 
 <style scoped>
 .hmmd-page { min-height: 100%; color: #102d3c; }
-.hmmd-body { width: min(var(--page-width), 100%); margin: 0 auto; padding: 18px var(--page-gutter) 56px; }
-.view-tabs { margin: 14px -16px 0; }
-.view-tabs :deep(.v-tab) { min-width: 0; font-size: 1rem; font-weight: 600; }
+.organ-picker { width: min(var(--page-width), 100%); margin: 0 auto; padding: 0 var(--page-gutter) 32px; }
 .section-kicker { margin: 0 0 6px; color: #4d626d; font: 500 .9rem var(--font-body); }
 small { font-size: .92rem; }
 .data-notice { max-width: 170ch; margin: 0 0 16px; display: flex; gap: 8px; color: #4d626d; font-size: .9rem; line-height: 1.5; }
@@ -762,7 +783,8 @@ small { font-size: .92rem; }
 .data-source summary { width: fit-content; color: #0b5f73; font-weight: 600; cursor: pointer; }
 .data-source p { margin: 8px 0 12px; }
 .source-status { display: inline-flex; align-items: center; gap: 9px; color: #0b5f73; font-size: .92rem; font-weight: 600; }
-.marker-toolbar { display: grid; grid-template-columns: 1.6fr .85fr .85fr; gap: 12px; }
+.hero-field { max-width: 620px; margin-bottom: 24px; }
+.marker-toolbar { max-width: 720px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .marker-toolbar :deep(.v-field), .search-grid :deep(.v-field) { background: #fff; }
 .catalog-status { display: flex; flex-wrap: wrap; gap: 7px; padding: 14px 0 4px; }
 .catalog-status button { min-height: 36px; padding: 5px 12px; color: #15384b; background: #fff; border: 1px solid #c3d3da; border-radius: 5px; font: 500 .9rem var(--font-body); cursor: pointer; }

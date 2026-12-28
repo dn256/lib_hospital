@@ -45,6 +45,7 @@ const handleLogout = async () => {
 
 <template>
   <div class="library-shell" :class="{ embedded, 'workspace-shell': isWorkspace }">
+    <AnimatedBackground v-if="!isWorkspace" />
     <header v-if="!embedded" class="library-header">
       <NuxtLink to="/" class="brand" :aria-label="tr('Về trang chủ PathologyLib')">
         <span class="brand-mark"><v-icon size="23">mdi-microscope</v-icon></span>
@@ -207,7 +208,9 @@ const handleLogout = async () => {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  background: var(--page-bg);
+  background:
+    radial-gradient(circle at 20% 80%, rgba(201, 162, 39, .13), transparent 50%) fixed,
+    linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #1a365d 100%) fixed;
   color: var(--ink);
 }
 
@@ -218,7 +221,7 @@ const handleLogout = async () => {
   min-height: 68px;
   padding: 0 28px;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto max-content minmax(0, 1fr);
   align-items: center;
   gap: 24px;
   background: #102f43;
@@ -313,7 +316,9 @@ const handleLogout = async () => {
 }
 
 .header-search {
-  width: clamp(180px, 19vw, 300px);
+  width: 300px;
+  min-width: 90px;
+  flex: 0 1 auto;
   height: 38px;
   margin-right: 6px;
   padding: 0 12px;
@@ -343,6 +348,10 @@ const handleLogout = async () => {
 .header-search input::placeholder {
   color: #c6d4dc;
   opacity: 1;
+}
+
+.header-actions :deep(.v-btn) {
+  flex: none;
 }
 
 .header-actions :deep(.v-btn--size-small) {
@@ -389,6 +398,7 @@ const handleLogout = async () => {
   min-height: calc(100vh - 122px);
 }
 
+.library-main { position: relative; z-index: 2; }
 .library-shell.embedded .library-main { min-height: 100dvh; }
 .library-shell.workspace-shell .library-main { min-height: calc(100dvh - 68px); }
 
@@ -405,7 +415,7 @@ const handleLogout = async () => {
   font-size: 0.78rem;
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1400px) {
   .account-name {
     display: none;
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { organTileStyle } from '~/utils/organTiles'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   matchesPathologySearch,
@@ -157,33 +158,29 @@ const chapterCount = (id: string) => id === 'all'
   ? allCases.value.length
   : allCases.value.filter((item) => item.chapter === id).length
 
-const organIcons: Record<string, string> = {
-  all: 'mdi-view-dashboard-outline',
-  thyroid: 'mdi-butterfly-outline',
-  lung: 'mdi-lungs',
-  colon: 'mdi-stomach',
-  breast: 'mdi-ribbon',
-  hpb: 'mdi-water-outline',
-  gyn: 'mdi-gender-female',
-  gu: 'mdi-gender-male-female',
-  skin: 'mdi-hand-back-left-outline',
-  heme: 'mdi-blood-bag',
-  cns: 'mdi-brain',
-  headneck: 'mdi-account-outline',
-  soft: 'mdi-bone',
-  uppergi: 'mdi-stomach',
-  eye: 'mdi-eye-outline',
-  inflammation: 'mdi-bacteria-outline',
+const chapterTiles = computed(() => chapters.value.map((chapter) => ({
+  id: chapter.id,
+  title: tr(chapter.name),
+  ...organTileStyle(chapter.id),
+  count: `${chapterCount(chapter.id)} ${tr('hồ sơ')}`,
+})))
+const chooseOrgan = async (id: string | number) => {
+  selectedOrgan.value = String(id)
+  await nextTick()
+  document.getElementById('atlas-results')?.scrollIntoView({ block: 'start' })
 }
-
-const organIcon = (id: string) => organIcons[id] || 'mdi-microscope'
-const viewHeaders: Record<string, { title: string; description: string }> = {
-  atlas: { title: 'Atlas giải phẫu bệnh', description: 'Mỗi hồ sơ gồm ảnh vi thể, điểm ghi nhớ, bẫy chẩn đoán và dấu ấn, song ngữ Việt – Anh.' },
-  morphology: { title: 'Tìm theo hình thái', description: 'Dùng khi chưa biết tên bệnh. Kết quả là gợi ý chẩn đoán phân biệt, không phải kết luận.' },
-  who: { title: 'Phân loại WHO', description: 'Mục lục WHO Classification of Tumours Online. Mỗi mục mở đúng trang nguồn, giữ nguyên tên tiếng Anh chính thức.' },
-  images: { title: 'Kho ảnh', description: 'Mục lục ảnh của WebPathology. Ảnh mở trên trang nguồn, Atlas không sao chép ảnh có bản quyền.' },
+const viewHeaders: Record<string, { title: string; highlight: string; description: string }> = {
+  atlas: { title: 'Atlas', highlight: 'giải phẫu bệnh', description: 'Mỗi hồ sơ gồm ảnh vi thể, điểm ghi nhớ, bẫy chẩn đoán và dấu ấn, song ngữ Việt – Anh.' },
+  morphology: { title: 'Tìm theo', highlight: 'hình thái', description: 'Dùng khi chưa biết tên bệnh. Kết quả là gợi ý chẩn đoán phân biệt, không phải kết luận.' },
+  who: { title: 'Phân loại', highlight: 'WHO', description: 'Mục lục WHO Classification of Tumours Online. Mỗi mục mở đúng trang nguồn, giữ nguyên tên tiếng Anh chính thức.' },
+  images: { title: 'Kho ảnh', highlight: 'WebPathology', description: 'Mục lục ảnh của WebPathology. Ảnh mở trên trang nguồn, Atlas không sao chép ảnh có bản quyền.' },
 }
 const viewHeader = computed(() => viewHeaders[activeView.value]!)
+const atlasStats = computed(() => loaded.value ? [
+  { value: allCases.value.length, label: tr('Hồ sơ Atlas') },
+  { value: whoEntries.value.length, label: tr('Mục WHO') },
+  { value: webEntries.value.length, label: tr('Bộ ảnh') },
+] : [])
 const activeChapter = computed(() => chapterFor(selectedOrgan.value))
 
 
@@ -557,12 +554,12 @@ onMounted(async () => {
 
 <template>
   <div class="atlas-page" :class="{ embedded }">
-    <PageHeader :title="tr(viewHeader.title)" :description="tr(viewHeader.description)">
+    <PageHeader :title="tr(viewHeader.title)" :highlight="tr(viewHeader.highlight)" :description="tr(viewHeader.description)" :stats="atlasStats">
       <template #actions>
-        <v-btn v-if="activeView === 'atlas'" color="primary" variant="outlined" prepend-icon="mdi-plus" @click="openCustomCaseDialog">{{ tr('Thêm hồ sơ') }}</v-btn>
+        <v-btn v-if="activeView === 'atlas'" color="white" variant="outlined" prepend-icon="mdi-plus" @click="openCustomCaseDialog">{{ tr('Thêm hồ sơ') }}</v-btn>
       </template>
       <template #tabs>
-        <v-tabs :model-value="activeView" class="view-tabs" color="primary" show-arrows :aria-label="tr('Các phần của Atlas')" @update:model-value="changeView">
+        <v-tabs :model-value="activeView" class="view-tabs" color="accent" show-arrows :aria-label="tr('Các phần của Atlas')" @update:model-value="changeView">
           <v-tab value="atlas">{{ tr('Theo cơ quan') }}</v-tab>
           <v-tab value="morphology">{{ tr('Theo hình thái') }}</v-tab>
           <v-tab value="who">{{ tr('Phân loại WHO') }}</v-tab>
@@ -575,35 +572,22 @@ onMounted(async () => {
       {{ tr('Chưa kết nối được kho lưu trữ. Ảnh và hồ sơ bạn thêm chỉ lưu trên thiết bị này.') }}
     </p>
 
-    <div v-if="loading && !loaded" class="state-panel">
+    <div v-if="loading && !loaded" class="page-panel state-panel">
       <v-progress-circular indeterminate color="primary" size="38" />
       <strong>{{ tr('Đang nạp kho dữ liệu giải phẫu bệnh…') }}</strong>
     </div>
-    <div v-else-if="error" class="state-panel error-state">
+    <div v-else-if="error" class="page-panel state-panel error-state">
       <v-icon size="38">mdi-alert-circle-outline</v-icon><strong>{{ error }}</strong>
       <v-btn color="primary" @click="loadAtlasData">{{ tr('Tải lại') }}</v-btn>
     </div>
 
     <template v-else-if="loaded">
-      <section v-show="activeView === 'atlas'" class="content-view">
-        <div class="view-filter">
-          <v-text-field v-model="query" prepend-inner-icon="mdi-magnify" :label="tr('Tên bệnh, dấu ấn hoặc mã ICD-O')" :placeholder="tr('Tiếng Việt hoặc tiếng Anh')" hide-details clearable />
+      <section v-show="activeView === 'atlas'">
+        <div class="organ-picker">
+          <v-text-field v-model="query" class="hero-field" variant="solo" rounded="pill" prepend-inner-icon="mdi-magnify" :aria-label="tr('Tên bệnh, dấu ấn hoặc mã ICD-O')" :placeholder="tr('Tên bệnh, dấu ấn hoặc mã ICD-O')" hide-details clearable />
+          <OrganTiles :items="chapterTiles" :active="selectedOrgan" :label="tr('Cơ quan')" compact @select="chooseOrgan" />
         </div>
-        <div class="filter-row" role="group" :aria-label="tr('Cơ quan')">
-          <span class="filter-name">{{ tr('Cơ quan') }}</span>
-          <div class="organ-options">
-            <button
-              v-for="chapter in chapters"
-              :key="chapter.id"
-              type="button"
-              :class="{ active: selectedOrgan === chapter.id }"
-              :aria-pressed="selectedOrgan === chapter.id"
-              @click="selectedOrgan = chapter.id"
-            >
-              <v-icon size="18">{{ organIcon(chapter.id) }}</v-icon>{{ tr(chapter.name) }} <small>{{ chapterCount(chapter.id) }}</small>
-            </button>
-          </div>
-        </div>
+        <div id="atlas-results" class="page-panel content-view">
         <div class="filter-row" role="group" :aria-label="tr('Hình thái')">
           <span class="filter-name">{{ tr('Hình thái') }}</span>
           <div class="pattern-filter">
@@ -634,9 +618,10 @@ onMounted(async () => {
           <div v-if="visibleCases.length === 0" class="empty-results"><v-icon size="38">mdi-magnify-close</v-icon><strong>{{ tr('Không tìm thấy hồ sơ phù hợp') }}</strong><span>{{ tr('Thử tên tiếng Việt, tiếng Anh, cơ quan hoặc marker khác.') }}</span></div>
           <div v-if="visibleCases.length < filteredCases.length" class="load-more"><v-btn variant="outlined" color="primary" @click="caseLimit += 36">{{ tr('Hiển thị thêm') }}</v-btn></div>
         </div>
+        </div>
       </section>
 
-      <section v-show="activeView === 'morphology'" class="content-view morphology-view">
+      <section v-show="activeView === 'morphology'" class="page-panel content-view morphology-view">
         <div class="morphology-form">
           <v-select v-model="morphologyOrgan" :items="chapters" :item-title="(item: any) => tr(item.name)" item-value="id" :label="tr('Cơ quan')" density="comfortable" hide-details />
           <v-text-field v-model="morphologyQuery" :label="tr('Hình thái đang thấy')" :placeholder="tr('VD: tế bào nhỏ, nuclear molding, tạo tuyến…')" prepend-inner-icon="mdi-magnify" hide-details clearable />
@@ -655,7 +640,7 @@ onMounted(async () => {
         <div v-else class="empty-results"><v-icon size="38">mdi-shape-outline</v-icon><strong>{{ tr('Chọn cơ quan, hình thái hoặc nhập mô tả') }}</strong><span>{{ tr('Công cụ hỗ trợ tìm khi chưa nhớ chính xác tên chẩn đoán.') }}</span></div>
       </section>
 
-      <section v-show="activeView === 'who'" class="content-view">
+      <section v-show="activeView === 'who'" class="page-panel content-view">
         <div class="view-filter with-select">
           <v-text-field v-model="whoQuery" prepend-inner-icon="mdi-magnify" :label="tr('Tên bệnh hoặc từ viết tắt')" :placeholder="tr('Tiếng Việt hoặc tiếng Anh')" hide-details clearable />
           <v-select v-model="whoVolume" :items="[{ id: 'all', nameVi: tr('Tất cả quyển WHO') }, ...whoVolumes]" item-title="nameVi" :label="tr('Quyển WHO')" item-value="id" hide-details />
@@ -685,7 +670,7 @@ onMounted(async () => {
         <div v-if="visibleWhoEntries.length < whoFiltered.length" class="load-more"><v-btn variant="outlined" color="primary" @click="whoLimit += 48">{{ tr('Hiển thị thêm') }}</v-btn></div>
       </section>
 
-      <section v-show="activeView === 'images'" class="content-view">
+      <section v-show="activeView === 'images'" class="page-panel content-view">
         <div class="view-filter with-select">
           <v-text-field v-model="imageQuery" prepend-inner-icon="mdi-magnify" :label="tr('Tên bệnh hoặc từ viết tắt')" :placeholder="tr('Tiếng Việt hoặc tiếng Anh')" hide-details clearable />
           <v-select v-model="imageOrgan" :items="[{ id: 'all', name: tr('Tất cả cơ quan') }, ...webOrgans.map((organ: any) => ({ id: organ.id || organ.organ || organ, name: translate(organ.nameEn || organ.name || organ.id || organ) }))]" item-title="name" item-value="id" :label="tr('Cơ quan')" hide-details />
@@ -788,26 +773,23 @@ onMounted(async () => {
 <style scoped>
 .atlas-page { min-height: 100%; }
 small { font-size: .8rem; }
-.view-tabs { margin: 14px -16px 0; }
-.view-tabs :deep(.v-tab) { min-width: 0; font-size: 1rem; font-weight: 600; }
 .atlas-status { margin: 0; padding: 10px var(--page-gutter); display: flex; align-items: center; justify-content: center; gap: 8px; color: #6b4a00; background: #fdf0c8; font-size: .9rem; }
 .state-panel { min-height: 420px; display: grid; place-content: center; justify-items: center; gap: 14px; color: #385568; }.error-state { color: #a13b3f; }
 
-.content-view { width: min(var(--page-width), 100%); min-height: 520px; margin: 0 auto; padding: 24px var(--page-gutter) 56px; }
+.content-view { min-height: 520px; }
+.organ-picker { width: min(var(--page-width), 100%); margin: 0 auto; padding: 0 var(--page-gutter) 32px; }
+.hero-field { max-width: 620px; margin-bottom: 24px; }
 .view-filter { max-width: 860px; margin-bottom: 18px; }
 .view-filter.with-select { max-width: none; display: grid; grid-template-columns: minmax(300px, 1.6fr) minmax(240px, 1fr); gap: 12px; }
 .view-filter :deep(.v-field), .morphology-form :deep(.v-field) { background: #fff; }
 .morphology-form { display: grid; grid-template-columns: minmax(200px, .5fr) minmax(300px, 1fr) auto; align-items: center; gap: 12px; }
 
-.filter-row { padding: 12px 0; display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); }
+.filter-row { padding: 12px 0; display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
 .filter-name { padding-top: 7px; color: var(--ink-muted); font-size: .95rem; }
-.organ-options, .pattern-filter, .clue-groups section > div { display: flex; flex-wrap: wrap; gap: 7px; }
-.organ-options button, .pattern-filter button, .clue-groups button { min-height: 36px; padding: 5px 11px; display: inline-flex; align-items: center; gap: 7px; color: var(--ink); background: #fff; border: 1px solid #c3d3da; border-radius: 5px; font: 500 .9rem var(--font-body); cursor: pointer; }
-.organ-options .v-icon { color: var(--teal); }
-.organ-options small { color: var(--ink-muted); }
-.organ-options button:hover, .pattern-filter button:hover, .clue-groups button:hover { border-color: #17455c; }
-.organ-options button.active, .pattern-filter button.active, .clue-groups button.active { color: #fff; background: #17455c; border-color: #17455c; }
-.organ-options button.active .v-icon, .organ-options button.active small { color: #fff; }
+.pattern-filter, .clue-groups section > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.pattern-filter button, .clue-groups button { min-height: 36px; padding: 5px 11px; display: inline-flex; align-items: center; gap: 7px; color: var(--ink); background: #fff; border: 1px solid #c3d3da; border-radius: 5px; font: 500 .9rem var(--font-body); cursor: pointer; }
+.pattern-filter button:hover, .clue-groups button:hover { border-color: #17455c; }
+.pattern-filter button.active, .clue-groups button.active { color: #fff; background: #17455c; border-color: #17455c; }
 
 .results-heading { margin: 14px 0 16px; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; border-top: 1px solid var(--line); }
 .results-heading h2 { margin: 0; font-size: 1.5rem; }
@@ -840,8 +822,8 @@ small { font-size: .8rem; }
 }
 @media (max-width: 640px) {
   .filter-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .organ-options, .pattern-filter { margin-inline: calc(-1 * var(--page-gutter)); padding: 2px var(--page-gutter) 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .organ-options button, .pattern-filter button { flex: none; }
+  .pattern-filter { margin-inline: calc(-1 * var(--page-gutter)); padding: 2px var(--page-gutter) 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .pattern-filter button { flex: none; }
   .case-grid, .custom-form-grid, .view-filter.with-select { grid-template-columns: 1fr; }
   .span-two { grid-column: auto; }
 }

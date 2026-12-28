@@ -186,7 +186,8 @@ const sourceLink = (source: Source): RouteLocationRaw => {
 <template>
   <div class="search-page">
     <PageHeader
-      :title="label('Tìm trong mọi kho', 'Search all sources')"
+      :title="label('Tìm trong', 'Search')"
+      :highlight="label('mọi kho', 'all sources')"
       :description="label('Tìm bằng tên bệnh, dấu ấn hoặc mã ICD-O-4.', 'Search by diagnosis, marker or ICD-O-4 code.')"
     >
       <form class="search-form" role="search" @submit.prevent="runSearch">
@@ -197,12 +198,14 @@ const sourceLink = (source: Source): RouteLocationRaw => {
           prepend-inner-icon="mdi-magnify"
           maxlength="160"
           hide-details
-          variant="outlined"
+          variant="solo"
+          rounded="pill"
+          class="hero-field"
         />
-        <v-btn type="submit" color="primary" size="large" :disabled="!validTerm">{{ label('Tìm', 'Search') }}</v-btn>
+        <v-btn type="submit" color="accent" size="large" :disabled="!validTerm">{{ label('Tìm', 'Search') }}</v-btn>
       </form>
     </PageHeader>
-    <div v-if="submitted" class="results" aria-live="polite">
+    <div v-if="submitted" class="page-panel results" aria-live="polite">
       <section v-for="source in sources" :key="source" class="result-group">
         <h2><v-icon size="20">{{ libraryModule(source).icon }}</v-icon> {{ label(libraryModule(source).vi, libraryModule(source).en) }}</h2>
         <p v-if="groups[source]?.status === 'loading'">{{ label('Đang tìm…', 'Searching…') }}</p>
@@ -219,13 +222,12 @@ const sourceLink = (source: Source): RouteLocationRaw => {
         <p v-else>{{ label('Không có kết quả.', 'No results.') }}</p>
       </section>
     </div>
-    <p v-else class="search-hint">{{ label('Nhập ít nhất 2 ký tự rồi nhấn Tìm. Gõ không dấu vẫn tìm được.', 'Enter at least 2 characters. Accents are optional.') }}</p>
+    <p v-else class="page-panel search-hint">{{ label('Nhập ít nhất 2 ký tự rồi nhấn Tìm. Gõ không dấu vẫn tìm được.', 'Enter at least 2 characters. Accents are optional.') }}</p>
   </div>
 </template>
 
 <style scoped>
 .search-form { max-width: 820px; margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.results, .search-hint { width: min(var(--page-width), 100%); margin: 0 auto; padding: 24px var(--page-gutter) 48px; }
 .results { columns: 2; column-gap: 48px; }
 .search-hint { color: var(--ink-muted); }
 .result-group { margin-bottom: 32px; break-inside: avoid; }

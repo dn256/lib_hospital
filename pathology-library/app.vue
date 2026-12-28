@@ -55,7 +55,7 @@ useHead({
 :root {
   --font-heading: 'Crimson Pro', Georgia, 'Times New Roman', serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --page-width: 1480px;
+  --page-width: 1320px;
   --page-gutter: 28px;
   --page-bg: #eef3f5;
   --ink: #15384b;
@@ -94,6 +94,23 @@ h6 {
   font-family: var(--font-body);
 }
 
+/* White search field on the dark part of a page. */
+.hero-field .v-field { color: var(--ink); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+.hero-field input::placeholder { color: #5a6d77; opacity: 1; }
+
+/* Content sits on a light panel over the dark page. */
+.page-panel {
+  --page-gutter: 32px;
+  width: min(var(--page-width) - 56px, 100% - 56px);
+  margin: 0 auto 56px;
+  padding: 26px var(--page-gutter) 36px;
+  color: var(--ink);
+  background: #f5f8f9;
+  border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(2, 14, 26, .3);
+  scroll-margin-top: 84px;
+}
+
 /* Buttons and tabs read as words, not as capitals. */
 .v-btn {
   letter-spacing: 0;
@@ -103,6 +120,13 @@ h6 {
 @media (max-width: 700px) {
   :root {
     --page-gutter: 16px;
+  }
+
+  .page-panel {
+    --page-gutter: 14px;
+    width: calc(100% - 20px);
+    padding-top: 18px;
+    border-radius: 14px;
   }
 }
 
