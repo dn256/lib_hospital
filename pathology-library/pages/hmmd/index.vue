@@ -14,7 +14,9 @@ import {
 import {
   HPA_IMAGE_METHOD_URL,
   HPA_LICENSE_URL,
+  IHC_MARKER_EXTRA_IMAGES,
   IHC_MARKER_IMAGES,
+  type IhcMarkerImagePair,
 } from '~/utils/ihcMarkerImages'
 import { IHC_MARKER_HPA_IMAGES } from '~/utils/ihcMarkerHpaImages'
 import { markerFoundation } from '~/utils/ihcMarkerFoundations'
@@ -126,6 +128,8 @@ const localizedImageText = (value: string) => english.value ? value : value
   .replace(/\bmedium\b/gi, 'trung bình')
   .replace(/\blow\b/gi, 'yếu')
 
+const imagesOf = (pair: IhcMarkerImagePair) => pair.negative ? [pair.positive, pair.negative] : [pair.positive]
+
 const markerKey = (value: unknown) => normalize(value).replace(/[^a-z0-9]/g, '')
 const cases = computed<any[]>(() => dataset.value?.cases || [])
 const meta = computed(() => dataset.value?.meta || {})
@@ -150,7 +154,7 @@ const reviewedProfiles = new Map(IHC_MARKER_ATLAS.map(item => [item.id, item]))
 // Keep the assay-specific FDA/NordiQC links in the ALK profile and do not show a mismatched tissue image.
 const markerImagesFor = (entry: IhcMarkerCatalogEntry, profileId?: string) => {
   if (entry.name === 'ALK (lung)') return undefined
-  return IHC_MARKER_IMAGES[profileId || ''] || IHC_MARKER_HPA_IMAGES[entry.name]
+  return IHC_MARKER_IMAGES[profileId || ''] || IHC_MARKER_HPA_IMAGES[entry.name] || IHC_MARKER_EXTRA_IMAGES[entry.name]
 }
 
 const localizationKeyFor = (value: string) => {
@@ -338,7 +342,7 @@ const caseOrganTiles = computed(() => organItems.value.map(({ value, title }) =>
 })))
 const headerStats = computed(() => [
   { value: markerAtlasStats.value.markers, label: tr('Dấu ấn') },
-  { value: markerAtlasStats.value.imagePairs, label: tr('Cặp ảnh mô') },
+  { value: markerAtlasStats.value.imagePairs, label: tr('Dấu ấn có ảnh thật') },
   { value: markerAtlasStats.value.sources, label: tr('Nguồn đối chiếu') },
 ])
 
@@ -469,7 +473,7 @@ watch(activeMode, mode => {
       <div class="catalog-status" :aria-label="tr('Mức độ biên soạn')">
         <button :class="{ active: catalogStatus === 'all' }" @click="catalogStatus = 'all'">{{ tr('Tất cả') }} <small>{{ markerAtlasStats.markers }}</small></button>
         <button :class="{ active: catalogStatus === 'reviewed' }" @click="catalogStatus = 'reviewed'">{{ tr('Đã đối chiếu chuyên biệt') }} <small>{{ markerAtlasStats.reviewed }}</small></button>
-        <button :class="{ active: catalogStatus === 'images' }" @click="catalogStatus = 'images'">{{ tr('Có cặp ảnh') }} <small>{{ markerAtlasStats.imagePairs }}</small></button>
+        <button :class="{ active: catalogStatus === 'images' }" @click="catalogStatus = 'images'">{{ tr('Có ảnh thật') }} <small>{{ markerAtlasStats.imagePairs }}</small></button>
       </div>
 
       <div class="result-line atlas-result">
@@ -486,13 +490,9 @@ watch(activeMode, mode => {
             <img v-if="!failedImages.has(item.images.positive.imageUrl)" @error="markImageFailed(item.images.positive.imageUrl)" :src="item.images.positive.imageUrl" :alt="`${item.entry.name}: ${localizedTissue(item.images.positive.tissue)}`" loading="lazy">
             <b>{{ localizedTissue(item.images.positive.tissue) }}</b>
           </div>
-          <div v-else-if="item.profile" class="stain-preview" :class="item.profile.localization" aria-hidden="true">
-            <span v-for="cell in 12" :key="cell" class="cell"><i /></span>
-            <b>{{ item.profile.localizationVi }}</b>
-          </div>
-          <div v-else class="catalog-glyph" aria-hidden="true">
-            <v-icon size="34">mdi-test-tube</v-icon>
-            <span>{{ assessmentLabel(item.entry.latestAssessment) }}</span>
+          <div v-else class="no-image">
+            <v-icon size="24">mdi-image-off-outline</v-icon>
+            <span>{{ tr('Chưa có ảnh được phép dùng lại') }}</span>
           </div>
           <div class="marker-card-body">
             <p class="marker-alias">{{ item.entry.fullNameEn }}</p>
@@ -583,10 +583,6 @@ watch(activeMode, mode => {
         </v-card-title>
         <v-card-text class="marker-detail-content">
           <div class="marker-summary-layout">
-            <div class="stain-preview detail-stain" :class="selectedMarker.localization" aria-hidden="true">
-              <span v-for="cell in 20" :key="cell" class="cell"><i /></span>
-              <b>{{ selectedMarker.localizationVi }}</b>
-            </div>
             <div class="marker-summary-copy">
               <p class="section-kicker">{{ tr('Kiểu bắt màu cần thấy') }}</p>
               <h3>{{ selectedMarker.signalVi }}</h3>
@@ -595,18 +591,13 @@ watch(activeMode, mode => {
             </div>
           </div>
 
-          <section class="indication-section">
-            <div><h3>{{ tr('Chỉ định và câu hỏi chẩn đoán') }}</h3></div>
-            <ul><li v-for="indication in selectedMarkerIndications" :key="indication">{{ indication }}</li></ul>
-          </section>
-
           <section v-if="selectedMarkerImages" class="reference-images">
             <div class="section-heading">
-              <div><h3>{{ tr('Đối chiếu vùng có biểu hiện và không phát hiện') }}</h3></div>
+              <div><h3>{{ selectedMarkerImages.negative ? tr('Đối chiếu vùng có biểu hiện và không phát hiện') : tr('Ảnh nhuộm thật để tham khảo') }}</h3></div>
               <a :href="HPA_IMAGE_METHOD_URL" target="_blank" rel="noopener noreferrer">{{ tr('Phương pháp HPA') }} <v-icon size="16">mdi-open-in-new</v-icon></a>
             </div>
-            <div class="image-pair">
-              <a v-for="image in [selectedMarkerImages.positive, selectedMarkerImages.negative]" :key="image.imageUrl" :href="image.sourceUrl" target="_blank" rel="noopener noreferrer">
+            <div class="image-pair" :class="{ single: !selectedMarkerImages.negative }">
+              <a v-for="image in imagesOf(selectedMarkerImages)" :key="image.imageUrl" :href="image.sourceUrl" target="_blank" rel="noopener noreferrer">
                 <figure>
                   <div class="image-frame" :class="{ 'image-unavailable': failedImages.has(image.imageUrl) }"><img v-if="!failedImages.has(image.imageUrl)" @error="markImageFailed(image.imageUrl)" :src="image.imageUrl" :alt="`${selectedMarker.name}: ${localizedImageText(image.label)} tại ${localizedTissue(image.tissue)}`" loading="lazy"></div>
                   <figcaption><b>{{ localizedImageText(image.label) }}</b><span>{{ localizedTissue(image.tissue) }} · {{ image.antibody }}</span><p>{{ localizedImageText(image.finding) }}</p><small>{{ image.source }} · {{ image.license }}</small></figcaption>
@@ -619,6 +610,16 @@ watch(activeMode, mode => {
               <span><b>{{ selectedMarkerImages.diagnosticGuide.title }}</b><small>{{ selectedMarkerImages.diagnosticGuide.note }}</small></span>
               <v-icon size="18">mdi-open-in-new</v-icon>
             </a>
+          </section>
+          <section v-else-if="selectedMarkerCatalogItem" class="no-image no-image-detail">
+            <v-icon size="28">mdi-image-off-outline</v-icon>
+            <div><h3>{{ tr('Chưa có ảnh được phép dùng lại') }}</h3><p>{{ tr('Web chỉ đăng ảnh có giấy phép mở. Báo cáo ngoại kiểm NordiQC của dấu ấn này có ảnh nhuộm để đối chiếu.') }}</p></div>
+            <a :href="selectedMarkerCatalogItem.entry.reportUrl" target="_blank" rel="noopener noreferrer">{{ tr('Mở báo cáo NordiQC (PDF)') }} <v-icon size="16">mdi-open-in-new</v-icon></a>
+          </section>
+
+          <section class="indication-section">
+            <div><h3>{{ tr('Chỉ định và câu hỏi chẩn đoán') }}</h3></div>
+            <ul><li v-for="indication in selectedMarkerIndications" :key="indication">{{ indication }}</li></ul>
           </section>
 
           <div class="interpretation-grid">
@@ -696,13 +697,18 @@ watch(activeMode, mode => {
           </section>
 
           <section v-if="selectedCatalogImages" class="reference-images">
-            <div class="section-heading"><div><h3>{{ tr('Biểu hiện ở mô bình thường') }}</h3></div><a :href="HPA_IMAGE_METHOD_URL" target="_blank" rel="noopener noreferrer">{{ tr('Phương pháp HPA') }} <v-icon size="16">mdi-open-in-new</v-icon></a></div>
-            <div class="image-pair">
-              <a v-for="image in [selectedCatalogImages.positive, selectedCatalogImages.negative]" :key="image.imageUrl" :href="image.sourceUrl" target="_blank" rel="noopener noreferrer">
+            <div class="section-heading"><div><h3>{{ selectedCatalogImages.negative ? tr('Biểu hiện ở mô bình thường') : tr('Ảnh nhuộm thật để tham khảo') }}</h3></div><a :href="HPA_IMAGE_METHOD_URL" target="_blank" rel="noopener noreferrer">{{ tr('Phương pháp HPA') }} <v-icon size="16">mdi-open-in-new</v-icon></a></div>
+            <div class="image-pair" :class="{ single: !selectedCatalogImages.negative }">
+              <a v-for="image in imagesOf(selectedCatalogImages)" :key="image.imageUrl" :href="image.sourceUrl" target="_blank" rel="noopener noreferrer">
                 <figure><div class="image-frame" :class="{ 'image-unavailable': failedImages.has(image.imageUrl) }"><img v-if="!failedImages.has(image.imageUrl)" @error="markImageFailed(image.imageUrl)" :src="image.imageUrl" :alt="`${selectedCatalogEntry.name}: ${localizedImageText(image.label)} tại ${localizedTissue(image.tissue)}`" loading="lazy"></div><figcaption><b>{{ localizedImageText(image.label) }}</b><span>{{ localizedTissue(image.tissue) }} · {{ image.antibody }}</span><p>{{ localizedImageText(image.finding) }}</p><small>{{ image.source }} · {{ image.license }}</small></figcaption></figure>
               </a>
             </div>
             <p class="image-note"><v-icon size="17">mdi-information-outline</v-icon>{{ selectedCatalogImages.note }} <a :href="HPA_LICENSE_URL" target="_blank" rel="noopener noreferrer">{{ tr('Giấy phép ảnh') }}</a></p>
+          </section>
+          <section v-else-if="selectedCatalogEntry" class="no-image no-image-detail">
+            <v-icon size="28">mdi-image-off-outline</v-icon>
+            <div><h3>{{ tr('Chưa có ảnh được phép dùng lại') }}</h3><p>{{ tr('Web chỉ đăng ảnh có giấy phép mở. Báo cáo ngoại kiểm NordiQC của dấu ấn này có ảnh nhuộm để đối chiếu.') }}</p></div>
+            <a :href="selectedCatalogEntry.reportUrl" target="_blank" rel="noopener noreferrer">{{ tr('Mở báo cáo NordiQC (PDF)') }} <v-icon size="16">mdi-open-in-new</v-icon></a>
           </section>
 
           <div v-if="selectedCatalogFoundation" class="interpretation-grid">
@@ -805,8 +811,10 @@ small { font-size: .92rem; }
 .marker-card h3 { margin: 3px 0 8px; font: 800 1.32rem/1.15 var(--font-body); letter-spacing: 0; }
 .marker-card-body>p:not(.marker-alias) { min-height: 62px; margin: 0; color: #566872; font-size: .92rem; line-height: 1.5; }
 .marker-alias { min-height: 17px; margin: 0; color: #5a6b72; font-size: .85rem; }
-.catalog-glyph { min-height: 104px; display: grid; place-content: center; justify-items: center; gap: 8px; color: #256f77; background: repeating-linear-gradient(135deg,#edf6f6,#edf6f6 12px,#e6f1f2 12px,#e6f1f2 24px); }
-.catalog-glyph span { color: #546975; font-size: .85rem; font-weight: 700; }
+.marker-card-body>p:not(.marker-alias) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.no-image { height: 134px; padding: 12px; display: grid; place-content: center; justify-items: center; gap: 6px; color: #465d69; background: #e9eff2; font-size: .9rem; text-align: center; }
+.no-image-detail { height: auto; margin-top: 22px; padding: 18px 20px; grid-template-columns: auto minmax(0, 1fr) auto; place-content: stretch; align-items: center; gap: 16px; border-radius: 6px; font-size: 1rem; text-align: left; }.no-image-detail h3 { margin: 0; }.no-image-detail p { margin: 4px 0 0; }.no-image-detail a { color: #0a737b; font-weight: 700; }
+.image-pair.single { grid-template-columns: minmax(0, 560px); }
 .marker-image-preview { position: relative; height: 134px; overflow: hidden; background: #e8edef; }
 .marker-image-preview img { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .22s ease; }
 .marker-card:hover .marker-image-preview img { transform: scale(1.025); }
@@ -815,19 +823,6 @@ small { font-size: .92rem; }
 .review-state.ready { color: #067360; }
 .organ-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
 .organ-chips span { padding: 3px 7px; color: #176d72; background: #e9f5f3; border: 1px solid #c6e4df; border-radius: 4px; font-size: .85rem; font-weight: 700; }
-.stain-preview { position: relative; height: 134px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; align-content: center; padding: 12px 16px; overflow: hidden; background: #eee8f5; }
-.stain-preview::after { position: absolute; inset: 0; content: ''; background: radial-gradient(circle at 20% 10%, rgba(255,255,255,.45), transparent 42%); pointer-events: none; }
-.stain-preview .cell { position: relative; aspect-ratio: 1.2; display: grid; place-items: center; border: 3px solid rgba(121,83,144,.35); border-radius: 48% 52% 45% 55%; background: #d8c7e7; transform: rotate(-5deg); }
-.stain-preview .cell:nth-child(3n) { transform: rotate(8deg) scale(.9); }
-.stain-preview .cell i { width: 42%; aspect-ratio: 1; border-radius: 50%; background: #76518b; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); }
-.stain-preview b { position: absolute; right: 9px; bottom: 8px; z-index: 1; padding: 4px 7px; color: white; background: rgba(21,51,62,.86); border-radius: 4px; font-size: .85rem; }
-.stain-preview.nuclear .cell i { background: #9a531d; box-shadow: 0 0 0 2px #c78c4b; }
-.stain-preview.membranous .cell { border-color: #a75c1d; box-shadow: inset 0 0 0 1px #d79b59; }
-.stain-preview.cytoplasmic .cell { background: #bd8047; border-color: rgba(121,83,144,.28); }
-.stain-preview.cytoplasmic .cell i { background: #76518b; }
-.stain-preview.nuclear-cytoplasmic .cell { background: #bd8047; }
-.stain-preview.nuclear-cytoplasmic .cell i { background: #884817; box-shadow: 0 0 0 2px #cf9554; }
-.stain-preview.membranous-cytoplasmic .cell { background: #c98a4c; border-color: #964e17; box-shadow: inset 0 0 0 1px #e3b274; }
 .empty-state { min-height: 280px; display: grid; place-content: center; justify-items: center; gap: 8px; color: #576870; text-align: center; }
 .empty-state h3,.empty-state p { margin: 0; }
 .marker-count { color: #586971; font-size: .85rem; font-weight: 700; }
@@ -869,8 +864,6 @@ small { font-size: .92rem; }
 .marker-detail-title h2 { margin: 5px 0 2px; font-size: 2rem; }
 .marker-detail-title p { margin: 0; color: #586971; font-size: .92rem; }
 .marker-detail-content { padding: 22px 26px 30px !important; }
-.marker-summary-layout { display: grid; grid-template-columns: 290px 1fr; gap: 24px; align-items: stretch; }
-.detail-stain { height: auto; min-height: 210px; grid-template-columns: repeat(5,1fr); border: 1px solid #d4e0e4; border-radius: 6px; }
 .marker-summary-copy { align-self: center; }
 .marker-summary-copy h3 { margin: 0; color: #173b4e; font: 750 1.12rem/1.45 var(--font-body); }
 .marker-summary-copy>p:not(.section-kicker) { margin: 10px 0 0; color: #576a74; }
@@ -965,6 +958,6 @@ small { font-size: .92rem; }
 .sources-section>a b { color: #0a737b; }
 .sources-section>a small { color: #5a6971; }
 @media (max-width: 1180px) { .marker-grid { grid-template-columns: repeat(3,1fr); }.search-grid { grid-template-columns: 1fr 1fr; }.case-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 900px) { .marker-toolbar { grid-template-columns: 1fr; }.marker-grid { grid-template-columns: repeat(2,1fr); }.marker-summary-layout { grid-template-columns: 240px 1fr; }.interpretation-grid,.foundation-summary { grid-template-columns: 1fr; }.context-list,.panel-list { grid-template-columns: 1fr; }.reference-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 680px) { .marker-grid,.search-grid,.case-grid,.detail-markers,.detail-meta,.marker-summary-layout,.image-pair,.catalog-language-grid,.reference-grid { grid-template-columns: 1fr; }.marker-card-body>p:not(.marker-alias) { min-height: 0; }.marker-detail-content,.catalog-detail-content { padding: 16px !important; }.marker-detail-title { padding: 16px; }.context-list dl>div { grid-template-columns: 1fr; gap: 3px; }.indication-section,.pitfall-section { grid-template-columns: 1fr; gap: 10px; }.detail-meta span { border-right: 0; border-bottom: 1px solid #d7e2e5; }.detail-meta span:last-child { border-bottom: 0; }.image-note { flex-wrap: wrap; }.image-note a { margin-left: 0; }.panel-members span { grid-template-columns: 1fr; gap: 2px; } }
+@media (max-width: 900px) { .marker-toolbar { grid-template-columns: 1fr; }.marker-grid { grid-template-columns: repeat(2,1fr); }.interpretation-grid,.foundation-summary { grid-template-columns: 1fr; }.context-list,.panel-list { grid-template-columns: 1fr; }.reference-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) { .marker-grid,.search-grid,.case-grid,.detail-markers,.detail-meta,.image-pair,.image-pair.single,.no-image-detail,.catalog-language-grid,.reference-grid { grid-template-columns: 1fr; }.marker-card-body>p:not(.marker-alias) { min-height: 0; }.marker-detail-content,.catalog-detail-content { padding: 16px !important; }.marker-detail-title { padding: 16px; }.context-list dl>div { grid-template-columns: 1fr; gap: 3px; }.indication-section,.pitfall-section { grid-template-columns: 1fr; gap: 10px; }.detail-meta span { border-right: 0; border-bottom: 1px solid #d7e2e5; }.detail-meta span:last-child { border-bottom: 0; }.image-note { flex-wrap: wrap; }.image-note a { margin-left: 0; }.panel-members span { grid-template-columns: 1fr; gap: 2px; } }
 </style>
