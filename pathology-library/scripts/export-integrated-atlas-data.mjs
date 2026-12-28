@@ -61,7 +61,8 @@ fs.writeFileSync(
   'utf8',
 )
 
-for (const file of ['medical-vi.js', 'search-assistant.js', 'who-catalog.js', 'webpathology-catalog.js']) {
+// medical-vi.js is maintained in this project, so the export must not overwrite it.
+for (const file of ['search-assistant.js', 'who-catalog.js', 'webpathology-catalog.js']) {
   fs.copyFileSync(path.join(atlasRoot, file), path.join(projectRoot, 'public', 'atlas-data', file))
 }
 

@@ -81,12 +81,12 @@ const onSubmit = async () => {
 
 <template>
     <div class="container">
-        <h1 class="page-title">Tạo Ca Bệnh Mới</h1>
+        <h1 class="page-title">Tạo ca bệnh mới</h1>
         <form @submit.prevent="onSubmit" class="form">
             <div class="form-group">
                 <label class="label">Cơ quan <span class="req">*</span></label>
                 <v-autocomplete v-model="form.organId" :items="organs" item-title="name" item-value="id"
-                    placeholder="-- Chọn Cơ quan --" variant="outlined" density="comfortable" hide-details clearable
+                    placeholder="Chọn cơ quan" variant="outlined" density="comfortable" hide-details clearable
                     :custom-filter="vietnameseFilter" />
             </div>
 
@@ -130,14 +130,13 @@ const onSubmit = async () => {
 <style scoped>
 .container {
     max-width: 800px;
-    margin: 40px auto;
-    padding: 0 20px;
-    font-family: sans-serif;
+    margin: 0 auto;
 }
 
 .page-title {
-    margin-bottom: 30px;
-    color: #111;
+    margin-bottom: 18px;
+    color: var(--ink);
+    font-size: 1.7rem;
 }
 
 .form {
@@ -167,13 +166,15 @@ const onSubmit = async () => {
     padding: 10px;
     border: 1px solid #d1d5db;
     border-radius: 4px;
+    font: inherit;
     font-size: 16px;
+    line-height: 1.6;
 }
 
 .input-control:focus {
     outline: none;
-    border-color: #4f46e5;
-    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px rgba(11, 107, 105, 0.18);
 }
 
 .actions {
@@ -184,7 +185,7 @@ const onSubmit = async () => {
 }
 
 .btn-submit {
-    background: #4f46e5;
+    background: #17455c;
     color: white;
     padding: 10px 24px;
     border: none;
@@ -244,7 +245,7 @@ const onSubmit = async () => {
 }
 
 .btn-publish {
-    background: #16a34a !important;
+    background: #0b6b69 !important;
 }
 
 .btn-publish:hover {

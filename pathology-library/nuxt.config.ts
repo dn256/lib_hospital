@@ -40,31 +40,17 @@ export default defineNuxtConfig({
     strict: true
   },
 
-  modules: [
-    '@tresjs/nuxt',
-  ],
-
-  // Ensure TresJS only runs on client
-  tres: {
-    devtools: false,
-  },
-
-  // Optimize Vite for Three.js
-  vite: {
-    optimizeDeps: {
-      include: ['three'],
-    },
-  },
-
   app: {
     head: {
       htmlAttrs: { lang: 'vi' },
-      title: 'Thư viện mô bệnh học',
+      title: 'PathologyLib',
       meta: [
         { name: 'description', content: 'Thư viện tra cứu mô tả vi thể các bệnh lý - Pathology Library' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       ],
       link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'alternate icon', sizes: '32x32', href: '/favicon.ico' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap' }
