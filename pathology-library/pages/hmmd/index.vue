@@ -21,6 +21,7 @@ import {
 import { IHC_MARKER_HPA_IMAGES } from '~/utils/ihcMarkerHpaImages'
 import { markerFoundation } from '~/utils/ihcMarkerFoundations'
 import { IHC_PANEL_REFERENCES, panelsForMarker } from '~/utils/ihcMarkerPanels'
+import { withOtherWords } from '~/utils/vietnameseWording'
 import { IHC_MARKER_VI } from '~/utils/ihcMarkerTranslations'
 
 definePageMeta({ layout: 'library', middleware: 'auth' })
@@ -220,7 +221,7 @@ const showResults = async () => {
 const chooseMarkerOrgan = (id: string | number) => { markerOrgan.value = String(id); void showResults() }
 const chooseCaseOrgan = (id: string | number) => { organ.value = String(id); void showResults() }
 
-const markerSearchTextFor = (item: typeof markerCatalogItems[number]) => normalize([
+const markerSearchTextFor = (item: typeof markerCatalogItems[number]) => normalize(withOtherWords([
   item.entry.name,
   item.entry.fullNameEn,
   item.nameVi,
@@ -240,7 +241,7 @@ const markerSearchTextFor = (item: typeof markerCatalogItems[number]) => normali
   ...(item.profile?.organs || []),
   ...(item.profile?.pitfallsVi || []),
   ...(item.profile?.contexts.flatMap(context => [context.organ, context.tissue, context.pattern, context.meaning, context.limitation]) || []),
-].join(' '))
+].join(' ')).join(' '))
 
 const markerCoreSearchTextFor = (item: typeof markerCatalogItems[number]) => normalize([
   item.entry.name,

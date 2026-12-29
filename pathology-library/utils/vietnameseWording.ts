@@ -1,5 +1,6 @@
 /** Names follow the wording of the case library. Readers also type these other Vietnamese words for the same thing. */
 const OTHER_WORDS: Array<[RegExp, string]> = [
+  [/biệt hóa tế bào gai/gi, 'biệt hóa vảy, biệt hóa tế bào vảy'],
   [/tế bào gai/gi, 'tế bào vảy'],
   [/biểu mô gai/gi, 'biểu mô vảy'],
   [/nội biểu mô/gi, 'trong biểu mô'],
@@ -18,6 +19,7 @@ const OTHER_WORDS: Array<[RegExp, string]> = [
   [/thoái sản/gi, 'bất thục sản'],
   [/bạch mạch/gi, 'mạch bạch huyết'],
   [/biệt hóa cao/gi, 'biệt hóa rõ, biệt hóa tốt'],
+  [/liên quan đến HPV/gi, 'liên quan HPV'],
   [/quá sản/gi, 'tăng sản'],
   [/dị sản/gi, 'chuyển sản'],
   [/diệp thể/gi, 'dạng lá'],

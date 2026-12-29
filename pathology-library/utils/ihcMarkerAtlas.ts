@@ -218,7 +218,7 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
     summaryVi: 'Dấu ấn tăng sinh tế bào. Ý nghĩa và cách đếm phụ thuộc loại u, vùng đếm và hướng dẫn chuyên ngành.',
     positiveVi: 'Tỷ lệ nhân dương tính phản ánh phân suất tế bào đang tăng sinh, nhưng không có một ngưỡng chung dùng cho mọi u.',
     negativeVi: 'Chỉ số thấp không tự khẳng định lành tính; cần xét chất lượng mô, vùng chọn đếm và sinh học của loại u.',
-    controlVi: 'Amidan: trung tâm mầm bắt màu mạnh, vùng áo ít hơn; biểu mô lát có gradient tăng sinh ở lớp đáy.',
+    controlVi: 'Amidan: trung tâm mầm bắt màu mạnh, vỏ nang ít hơn; biểu mô lát có gradient tăng sinh ở lớp đáy.',
     organs: ['Đa cơ quan', 'Vú', 'Thần kinh nội tiết', 'Huyết học'],
     pitfallsVi: [
       'Không chuyển ngưỡng Ki-67 giữa các cơ quan hoặc thực thể u.',
@@ -282,7 +282,7 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
       {
         organ: 'Phổi',
         tissue: 'Ung thư biểu mô tuyến hoặc NSCLC biệt hóa kém',
-        pattern: 'Bắt màu nhân; thường dùng cùng Napsin A và marker vảy như p40.',
+        pattern: 'Bắt màu nhân; thường dùng cùng Napsin A và marker tế bào gai như p40.',
         meaning: 'Hỗ trợ biệt hóa tuyến phổi trong panel phù hợp.',
         limitation: 'Không đặc hiệu tuyệt đối; phải đối chiếu lâm sàng, hình ảnh và clone kháng thể.',
       },
@@ -324,7 +324,7 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
     signalVi: 'Bắt màu bào tương dạng hạt; cần phân biệt tế bào u với đại thực bào phế nang dương tính.',
     summaryVi: 'Hỗ trợ biệt hóa tuyến phổi; cũng biểu hiện ở ống thận và một số u tế bào sáng phụ khoa.',
     positiveVi: 'Dương tính dạng hạt trong bào tương hỗ trợ ung thư biểu mô tuyến phổi khi phù hợp hình thái và panel.',
-    negativeVi: 'Âm tính không loại trừ ung thư biểu mô tuyến phổi, nhất là các dưới nhóm biệt hóa kém hoặc dạng nhầy.',
+    negativeVi: 'Âm tính không loại trừ ung thư biểu mô tuyến phổi, nhất là các dưới nhóm biệt hóa kém hoặc tuyến nhầy.',
     controlVi: 'Ống lượn gần thận hoặc phế bào typ II là chứng mô phù hợp.',
     organs: ['Phổi', 'Thận', 'Phụ khoa'],
     pitfallsVi: [
@@ -370,13 +370,13 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
     localization: 'nuclear',
     localizationVi: 'Nhân',
     signalVi: 'Bắt màu nhân tế bào u; mức độ lan tỏa và cường độ phải được đọc cùng hình thái.',
-    summaryVi: 'Marker biệt hóa tế bào vảy/basal có độ đặc hiệu cao hơn p63 trong nhiều bối cảnh, đặc biệt ở phổi.',
-    positiveVi: 'Dương tính nhân lan tỏa hỗ trợ biệt hóa vảy khi hình thái phù hợp; thường được phối hợp TTF-1 trong NSCLC biệt hóa kém.',
-    negativeVi: 'Âm tính làm giảm khả năng biệt hóa vảy nhưng không loại trừ hoàn toàn, nhất là mẫu nhỏ hoặc u biệt hóa kém.',
+    summaryVi: 'Marker biệt hóa tế bào gai/basal có độ đặc hiệu cao hơn p63 trong nhiều bối cảnh, đặc biệt ở phổi.',
+    positiveVi: 'Dương tính nhân lan tỏa hỗ trợ biệt hóa tế bào gai khi hình thái phù hợp; thường được phối hợp TTF-1 trong NSCLC biệt hóa kém.',
+    negativeVi: 'Âm tính làm giảm khả năng biệt hóa tế bào gai nhưng không loại trừ hoàn toàn, nhất là mẫu nhỏ hoặc u biệt hóa kém.',
     controlVi: 'Tế bào đáy của biểu mô lát hoặc tuyến tiền liệt lành có thể làm chứng mô.',
     organs: ['Phổi', 'Đầu cổ', 'Da', 'Tiết niệu'],
     pitfallsVi: [
-      'p40 không xác định vị trí nguyên phát vì nhiều biểu mô vảy/basal ở các cơ quan khác nhau dương tính.',
+      'p40 không xác định vị trí nguyên phát vì nhiều biểu mô gai/basal ở các cơ quan khác nhau dương tính.',
       'Không đồng nhất p40 với p63; đây là các kháng thể nhận diện isoform khác nhau của TP63.',
     ],
     contexts: [
@@ -384,14 +384,14 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
         organ: 'Phổi',
         tissue: 'NSCLC biệt hóa kém',
         pattern: 'Bắt màu nhân; phối hợp TTF-1 để tiết kiệm mô trong mẫu nhỏ.',
-        meaning: 'Hỗ trợ phân loại ung thư biểu mô tế bào vảy khi lan tỏa và phù hợp hình thái.',
+        meaning: 'Hỗ trợ phân loại ung thư biểu mô tế bào gai khi lan tỏa và phù hợp hình thái.',
         limitation: 'Không dùng riêng để chứng minh nguồn gốc phổi.',
       },
       {
         organ: 'Đầu cổ',
-        tissue: 'U có biệt hóa vảy/basal',
+        tissue: 'U có biệt hóa tế bào gai/basal',
         pattern: 'Bắt màu nhân với mức độ thay đổi.',
-        meaning: 'Xác nhận biệt hóa vảy/basal trong panel thích hợp.',
+        meaning: 'Xác nhận biệt hóa tế bào gai/basal trong panel thích hợp.',
         limitation: 'Không thay thế p16/ISH HPV hoặc EBER khi câu hỏi chẩn đoán yêu cầu căn nguyên virus.',
       },
     ],
@@ -426,7 +426,7 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
     summaryVi: 'Hỗ trợ nguồn gốc thận, tuyến giáp và Müller; phạm vi phản ứng phụ thuộc clone kháng thể.',
     positiveVi: 'Dương tính nhân hỗ trợ biệt hóa thận, tuyến giáp hoặc Müller khi phù hợp với hình thái và panel.',
     negativeVi: 'Âm tính không loại trừ tuyệt đối các nguồn gốc trên do biểu hiện thay đổi theo thực thể và độ biệt hóa.',
-    controlVi: 'Ống thận, biểu mô vòi tử cung hoặc tuyến giáp lành có thể dùng làm chứng mô.',
+    controlVi: 'Ống thận, biểu mô vòi trứng hoặc tuyến giáp lành có thể dùng làm chứng mô.',
     organs: ['Thận', 'Tuyến giáp', 'Phụ khoa'],
     pitfallsVi: [
       'Kháng thể đa dòng có thể phản ứng chéo với PAX5 ở tế bào B; cần biết clone đang sử dụng.',
@@ -483,7 +483,7 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
     contexts: [
       {
         organ: 'Da',
-        tissue: 'Tổn thương tế bào hắc tố',
+        tissue: 'Tổn thương hắc bào',
         pattern: 'Bắt màu bào tương, giúp biểu diễn phân bố melanocyte.',
         meaning: 'Hỗ trợ xác định biệt hóa melanocytic và đánh giá kiến trúc.',
         limitation: 'Melanoma xơ hóa có thể âm tính; cần phối hợp SOX10/S100.',
@@ -531,7 +531,7 @@ export const IHC_MARKER_ATLAS: IhcMarkerProfile[] = [
     contexts: [
       {
         organ: 'Da',
-        tissue: 'U tế bào hắc tố',
+        tissue: 'U hắc bào',
         pattern: 'Nhân và bào tương dương tính, thường nhạy.',
         meaning: 'Marker sàng lọc cho biệt hóa melanocytic.',
         limitation: 'Cần SOX10, Melan-A/HMB45 và hình thái để tăng độ đặc hiệu.',

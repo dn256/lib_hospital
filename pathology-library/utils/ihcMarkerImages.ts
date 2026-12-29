@@ -58,7 +58,7 @@ export const IHC_MARKER_IMAGES: Record<string, IhcMarkerImagePair> = {
   },
   ttf1: {
     note,
-    positive: hpa('Biểu hiện mạnh', 'Phổi', 'Phế bào típ I và típ II bắt màu mạnh; nội mô và đại thực bào không phát hiện.', 'CAB000078', 'https://images.proteinatlas.org/78/1897_A_1_4.jpg', 'https://www.proteinatlas.org/ENSG00000136352-NKX2-1/tissue'),
+    positive: hpa('Biểu hiện mạnh', 'Phổi', 'Phế bào týp I và týp II bắt màu mạnh; nội mô và đại thực bào không phát hiện.', 'CAB000078', 'https://images.proteinatlas.org/78/1897_A_1_4.jpg', 'https://www.proteinatlas.org/ENSG00000136352-NKX2-1/tissue'),
     negative: hpa('Không phát hiện', 'Đại tràng', 'Không phát hiện ở biểu mô tuyến, nội mô và mô thần kinh ngoại biên trong mẫu tham chiếu.', 'CAB000078', 'https://images.proteinatlas.org/78/1897_A_7_3.jpg', 'https://www.proteinatlas.org/ENSG00000136352-NKX2-1/tissue'),
   },
   napsina: {
@@ -126,7 +126,7 @@ export const IHC_MARKER_EXTRA_IMAGES: Record<string, IhcMarkerImagePair> = {
   },
   CyD1: {
     note: tumourNote,
-    positive: hpa('Biểu hiện mạnh', 'U lympho', 'Trên 75% nhân tế bào u bắt màu mạnh. HPA không ghi típ u lympho của mẫu này.', 'CAB080462', 'https://images.proteinatlas.org/80462/172034_A_7_7_medium.jpg', 'https://www.proteinatlas.org/ENSG00000110092-CCND1/cancer'),
+    positive: hpa('Biểu hiện mạnh', 'U lympho', 'Trên 75% nhân tế bào u bắt màu mạnh. HPA không ghi týp u lympho của mẫu này.', 'CAB080462', 'https://images.proteinatlas.org/80462/172034_A_7_7_medium.jpg', 'https://www.proteinatlas.org/ENSG00000110092-CCND1/cancer'),
   },
   'OCT3/4': {
     note: tumourNote,
