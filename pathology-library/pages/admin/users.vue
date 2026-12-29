@@ -46,6 +46,30 @@ const roleColors: Record<string, string> = {
     viewer: 'blue-grey-darken-2'
 }
 
+// Viewers approved to read immunohistochemistry cases; other roles always can
+const readers = ref<string[]>([])
+const readerSaving = ref<string | null>(null)
+
+const loadReaders = async () => {
+    const { data, error } = await supabase.from('hmmd_readers').select('user_id')
+    if (error) throw error
+    readers.value = (data || []).map((r: any) => r.user_id)
+}
+
+const setHmmdAccess = async (user: User, allowed: boolean) => {
+    readerSaving.value = user.user_id
+    try {
+        const { error } = await supabase.rpc('set_hmmd_access', { target_user_id: user.user_id, allowed })
+        if (error) throw error
+        await loadReaders()
+    } catch (e: any) {
+        console.error('Error updating HMMD access:', e)
+        alert(e.message || 'Lỗi khi cập nhật')
+    } finally {
+        readerSaving.value = null
+    }
+}
+
 const loadUsers = async () => {
     loading.value = true
     try {
@@ -63,6 +87,7 @@ const loadUsers = async () => {
             ...p,
             email: null // Email not available without admin API
         })) || []
+        await loadReaders()
     } catch (e) {
         console.error('Error loading users:', e)
     } finally {
@@ -183,6 +208,7 @@ const formatDate = (dateStr: string) => {
                             <tr>
                                 <th>Người dùng</th>
                                 <th>Vai trò</th>
+                                <th>Xem ca hóa mô</th>
                                 <th>Ngày tạo</th>
                                 <th>Cập nhật</th>
                                 <th class="text-right">Thao tác</th>
@@ -211,6 +237,14 @@ const formatDate = (dateStr: string) => {
                                     <v-chip :color="roleColors[user.role] || 'blue-grey-darken-2'" size="small" variant="tonal">
                                         {{ roleLabel(user.role) }}
                                     </v-chip>
+                                </td>
+                                <td>
+                                    <v-switch v-if="user.role === 'viewer'" :model-value="readers.includes(user.user_id)"
+                                        :loading="readerSaving === user.user_id" :disabled="readerSaving !== null"
+                                        :aria-label="`Cho ${user.display_name || 'người dùng này'} xem ca hóa mô`"
+                                        color="primary" density="compact" hide-details
+                                        @update:model-value="setHmmdAccess(user, !!$event)" />
+                                    <span v-else>Có, theo vai trò</span>
                                 </td>
                                 <td class="text-no-wrap">{{ formatDate(user.created_at) }}</td>
                                 <td class="text-no-wrap">{{ formatDate(user.updated_at) }}</td>

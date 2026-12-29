@@ -22,3 +22,6 @@ logs
 .env
 .env.*
 !.env.example
+
+# Case data is stored in Supabase, never in the repository
+server/data/
