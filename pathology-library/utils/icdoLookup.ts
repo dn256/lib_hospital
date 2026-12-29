@@ -71,6 +71,8 @@ export const icdoCodeTerms = (morphology: IcdoMorphology[], deleted: DeletedCode
   for (const entry of morphology) add(entry.code, entry.preferred)
   for (const entry of morphology) if (entry.extension === '0') add(entry.legacyCode, entry.preferred)
   for (const entry of morphology) for (const change of entry.changes) add(change['ICDO3.2'], change.Term)
+  // Some older codes live on only in detailed codes: 8261/2 is now 82611/2.
+  for (const entry of morphology) add(entry.legacyCode, entry.preferred)
   for (const item of deleted) add(item['ICDO3.2'])
   return terms
 }
