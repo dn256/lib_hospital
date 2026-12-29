@@ -5,6 +5,7 @@ import { libraryModule, type LibraryModuleId } from '~/utils/libraryModules'
 import { morphologyCodeForms, normalizePathologySearch, pathologySearchScore } from '~/utils/pathologySearch'
 import { diagnosisParts } from '~/utils/diagnosisTitle'
 import { icdoSearchTexts, translateIcdoTerm } from '~/utils/icdoVietnamese'
+import { withOtherWords } from '~/utils/vietnameseWording'
 
 definePageMeta({ layout: 'library', middleware: 'auth' })
 
@@ -61,7 +62,7 @@ const atlasResults = async (query: string) => {
     id: item.id,
     title: english.value ? item.english || item.diagnosis : item.diagnosis,
     subtitle: english.value ? item.diagnosis : item.english,
-    fields: [item.diagnosis, item.english, item.markers, morphologyCodeForms(item.icdo?.code)],
+    fields: [withOtherWords(item.diagnosis), item.english, item.markers, morphologyCodeForms(item.icdo?.code)],
     to: { path: '/atlas', query: { entry: item.id } },
   })), query)
 }
@@ -85,7 +86,7 @@ const whoResults = async (query: string) => {
         volumeLabel,
         volume?.revision === 'Beta' ? label('Chỉ mục bản beta', 'Beta index') : '',
       ].filter(Boolean).join(' · '),
-      fields: [item.nameEn, vi, translation?.searchText],
+      fields: [item.nameEn, withOtherWords(vi), withOtherWords(translation?.searchText || '')],
       to: { path: '/atlas', query: { view: 'who', q: item.nameEn, volume: item.volumeId } },
     }
   }), query)

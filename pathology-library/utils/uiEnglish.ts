@@ -295,7 +295,7 @@ export const UI_ENGLISH: Record<string, string> = {
   'Tiền ung thư': 'Precursor',
   'Ung thư biểu mô': 'Carcinoma',
   'Tuyến': 'Glandular',
-  'Tế bào vảy': 'Squamous',
+  'Tế bào gai': 'Squamous',
   'Thần kinh nội tiết': 'Neuroendocrine',
   'Dòng lympho': 'Lymphoid',
   'Tế bào hình thoi': 'Spindle cell',

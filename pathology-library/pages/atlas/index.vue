@@ -9,6 +9,7 @@ import {
   pathologyRelatedQueries,
   pathologySearchScore,
 } from '~/utils/pathologySearch'
+import { withOtherWords } from '~/utils/vietnameseWording'
 
 definePageMeta({
   layout: 'library',
@@ -185,7 +186,7 @@ const atlasStats = computed(() => loaded.value ? [
 const activeChapter = computed(() => chapterFor(selectedOrgan.value))
 
 
-const caseSearchText = (item: any) => normalize([
+const caseSearchText = (item: any) => withOtherWords([
   item.diagnosis,
   item.english,
   chapterFor(item.chapter).name,
@@ -196,7 +197,7 @@ const caseSearchText = (item: any) => normalize([
   item.pitfall,
   ...(item.markers || []),
   ...morphologyCodeForms(item.icdo?.code),
-].join(' '))
+].join(' ')).join(' ')
 
 const caseSearchScore = (item: any, queryValue: unknown) => {
   const rawQuery = String(queryValue || '').trim()
@@ -204,24 +205,13 @@ const caseSearchScore = (item: any, queryValue: unknown) => {
   if (!rawQuery) return 0
 
   const searchText = caseSearchText(item)
-  const diagnosisText = normalize(`${item.diagnosis || ''} ${item.english || ''}`)
+  const diagnosisText = normalize([...withOtherWords(item.diagnosis || ''), item.english || ''].join(' '))
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean)
 
-  if (!containsSearchTerms([
-    item.diagnosis,
-    item.english,
-    chapterFor(item.chapter).name,
-    ...(item.micro || []),
-    ...(item.learningEn?.micro || []),
-    item.memory,
-    item.learningEn?.memory,
-    item.pitfall,
-    ...(item.markers || []),
-    ...morphologyCodeForms(item.icdo?.code),
-  ].join(' '), rawQuery)) return -1
+  if (!containsSearchTerms(searchText, rawQuery)) return -1
 
   let score = tokens.length
-  if (searchText.includes(normalizedQuery)) score += 4
+  if (normalize(searchText).includes(normalizedQuery)) score += 4
   if (diagnosisText.includes(normalizedQuery)) score += 12
   return score
 }
@@ -285,16 +275,28 @@ const groupedMorphologyClues = computed(() => {
   return [...groups.entries()].map(([group, clues]) => ({ group, clues }))
 })
 
+const caseById = computed(() => new Map(allCases.value.map((item) => [item.id, item])))
+const inOtherWords = (values: string[] = []) => values.flatMap((value) => withOtherWords(value))
+/** The morphology search also finds descriptions typed in other Vietnamese words. */
+const morphologyCases = computed(() => allCases.value.map((item) => ({
+  ...item,
+  searchTerms: [...(item.searchTerms || []), ...withOtherWords(item.diagnosis || '').slice(1)],
+  micro: inOtherWords(item.micro),
+  report: inOtherWords(item.report),
+  memory: withOtherWords(item.memory || ''),
+  pitfall: withOtherWords(item.pitfall || ''),
+})))
+
 const morphologyResults = computed(() => {
   if (!searchAssistant.value?.rankCases) return []
   if (!morphologyQuery.value && morphologyOrgan.value === 'all' && selectedClueIds.value.length === 0) return []
-  return searchAssistant.value.rankCases(allCases.value, {
+  return searchAssistant.value.rankCases(morphologyCases.value, {
     query: morphologyQuery.value,
     morphologyQuery: morphologyQuery.value,
     clueIds: selectedClueIds.value,
     organ: morphologyOrgan.value,
     chapterNameFor: (id: string) => chapterFor(id).name || id,
-  }).slice(0, 36)
+  }).slice(0, 36).map((result: any) => ({ ...result, item: caseById.value.get(result.item.id) || result.item }))
 })
 
 const translationCache = new Map<string, string>()
@@ -302,7 +304,7 @@ const translationCorrections: Record<string, string> = {
   'solitary tracheobronchial papilloma': 'U nhú đơn độc khí - phế quản',
   'ectopic thyroid and parathyroid tissues': 'Mô tuyến giáp và tuyến cận giáp lạc chỗ',
   'non-small cell carcinoma nos': 'Ung thư biểu mô không tế bào nhỏ, không định loại khác (NOS)',
-  'salivary gland-type carcinomas': 'Các ung thư biểu mô típ tuyến nước bọt',
+  'salivary gland-type carcinomas': 'Các ung thư biểu mô týp tuyến nước bọt',
   'carcinoid/neuroendocrine tumours of the lung': 'Các u carcinoid và u thần kinh nội tiết của phổi',
   'carcinoid/neuroendocrine tumors of the lung': 'Các u carcinoid và u thần kinh nội tiết của phổi',
   'lactating adenoma': 'U tuyến tiết sữa',
@@ -321,8 +323,18 @@ const translate = (value: string) => {
   return translated
 }
 
-/** Wording for searches: also finds names that are shown in English only. */
-const searchTranslation = (value: string) => medicalVi.value?.translateDetailed?.(value)?.searchText || ''
+const searchWordingCache = new Map<string, string>()
+/** Wording for searches: also finds names that are shown in English only, and names typed in other Vietnamese words. */
+const searchTranslation = (value: string) => {
+  if (!value) return ''
+  let wording = searchWordingCache.get(value)
+  if (wording === undefined) {
+    const partial = medicalVi.value?.translateDetailed?.(value)?.searchText || ''
+    wording = [...withOtherWords(translate(value)).slice(1), ...(partial ? withOtherWords(partial) : [])].join(' ')
+    searchWordingCache.set(value, wording)
+  }
+  return wording
+}
 const isTranslated = (value: string) => translate(value).toLowerCase() !== String(value || '').toLowerCase()
 
 const whoVolumes = computed<any[]>(() => whoCatalog.value?.volumes || [])

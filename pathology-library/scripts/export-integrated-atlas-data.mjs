@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
+import { useLibraryTerms } from './atlas-library-terms.mjs'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const atlasRoot = process.env.ATLAS_SOURCE_DIR
@@ -46,9 +47,9 @@ const exported = context.window.__ATLAS_EXPORT__
 const payload = {
   generatedAt: new Date().toISOString(),
   source: 'pathology-learning-hub-organ-mapping',
-  chapters: exported.chapters,
-  patterns: exported.patterns,
-  cases: exported.cases,
+  chapters: useLibraryTerms(exported.chapters),
+  patterns: useLibraryTerms(exported.patterns),
+  cases: useLibraryTerms(exported.cases),
   pathologyOutlinesLinks: exported.verifiedTopicLinks,
   whoLinks: exported.verifiedWhoMetadata,
 }
