@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { COMMON_SITES, existingStems, isUsualSite, matchesCode, matchesTones, previousCodes, spokenText, withdrawnTargets } from '../utils/icdoLookup.ts'
+import { cleanIcdoCode, COMMON_SITES, existingStems, icdoCodeTerms, icdoTermOf, isUsualSite, matchesCode, matchesTones, previousCodes, spokenText, withdrawnTargets } from '../utils/icdoLookup.ts'
 import { ICDO_MORPHOLOGY_NAMES, ICDO_TOPOGRAPHY_NAMES } from '../utils/icdoVietnameseNames.ts'
 
 const data = JSON.parse(await readFile(new URL('../public/icdo-data/icdo4-catalog.json', import.meta.url), 'utf8'))
@@ -89,6 +89,17 @@ assert.ok(matchesTones(spokenText('Ung thư biểu mô tế bào đáy'), 'ung t
 assert.ok(!matchesTones(spokenText('Ung thư biểu mô tế bào đáy của da'), 'ung thư dạ dày'))
 assert.equal(spokenText('Tuỵ, hoá'), ' tụy hóa ')
 assert.ok(isUsualSite(byCode.get('81700/3'), 'C22.0'))
+
+// Codes as they are written in the diagnosis catalog
+for (const [text, code] of Object.entries({ 'ICD-O: 8932/ 0': '8932/0', 'ICD-O: 90845/ 0.': '90845/0', '8140a/3': '8140A/3', 'ICD-O: 8---/ 6': '', 'ICD-O:': '', '18932/01': '' })) {
+  assert.equal(cleanIcdoCode(text), code, `"${text}"`)
+}
+const codeTerms = icdoCodeTerms(data.morphology, data.deletedMorphologyCodes)
+for (const code of ['8071/3', '80710/3', '90845/0', '8042/3', '8600/3']) assert.ok(codeTerms.has(code), `${code} must be known`)
+for (const code of ['9992/0', '9994/0']) assert.ok(!codeTerms.has(code), `${code} is not an ICD-O code`)
+assert.equal(codeTerms.get('8600/3'), 'Thecoma, malignant')
+assert.ok(icdoTermOf(codeTerms, '8144/6'), 'metastatic behaviour may follow any malignant code')
+assert.equal(icdoTermOf(codeTerms, '8721/0'), undefined)
 
 for (const item of COMMON_SITES) {
   assert.ok(siteCodes.has(item.site), `${item.site} must exist`)

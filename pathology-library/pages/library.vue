@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onUnmounted, computed, nextTick } from "vue";
 import { diagnosisParts } from "~/utils/diagnosisTitle";
 import { useCases } from "~/composables/useCases";
 import { useCatalogs } from "~/composables/useCatalogs";
+import { LIBRARY_GROUPS as featuredCategories, libraryGroupOf, type LibraryGroup } from "~/utils/libraryGroups";
 import { useVietnameseFilter } from "~/composables/useVietnameseFilter";
 
 definePageMeta({ layout: "library", middleware: "auth" });
@@ -236,7 +237,7 @@ const searchFor = async (term: string) => {
 };
 
 const showCategory = async (index: number) => {
-  const ids = categoryOrganIds(featuredCategories[index]!.organs);
+  const ids = categoryOrganIds(featuredCategories[index]!);
   if (!ids.length) return;
   clearFilters();
   selectedOrgans.value = ids;
@@ -273,7 +274,7 @@ const clearFilters = () => {
 // The organ group that the current organ filter stands for, if any.
 const activeCategory = computed(() => {
   const chosen = [...selectedOrgans.value].sort().join();
-  return chosen ? featuredCategories.findIndex(category => categoryOrganIds(category.organs).sort().join() === chosen) : -1;
+  return chosen ? featuredCategories.findIndex(category => categoryOrganIds(category).sort().join() === chosen) : -1;
 });
 // Totals are counted for the whole library and per organ group, not per search.
 const knownTotal = computed(() => {
@@ -372,93 +373,13 @@ const previewText = computed(() => {
     .map(text => String(text || "").trim()).filter(Boolean).join("\n");
 });
 
-// Each card groups organs by their name in the organs catalog. A card without
-// names takes every organ that no other card lists, so no case is left out.
-const featuredCategories = [
-  {
-    icon: "mdi-heart-pulse",
-    title: "Tim mạch",
-    color: "#e74c3c",
-    organs: ["Tim"],
-  },
-  {
-    icon: "mdi-lungs",
-    title: "Hô hấp",
-    color: "#3498db",
-    organs: ["Phế quản - Phổi"],
-  },
-  {
-    icon: "mdi-stomach",
-    title: "Tiêu hóa",
-    color: "#27ae60",
-    organs: ["Thực quản", "Dạ dày", "Đại tràng", "Tiêu hoá chung", "Gan - Mật", "Tuyến tuỵ"],
-  },
-  {
-    icon: "mdi-brain",
-    title: "Thần kinh",
-    color: "#9b59b6",
-    organs: ["Thần kinh trung ương"],
-  },
-  {
-    icon: "mdi-bone",
-    title: "Cơ xương khớp",
-    color: "#f39c12",
-    organs: ["Xương", "Sụn", "Mô mềm"],
-  },
-  {
-    icon: "mdi-water",
-    title: "Tiết niệu - Nam khoa",
-    color: "#1abc9c",
-    organs: ["Thận - Niệu quản", "Sinh thiết thận", "Bàng quang", "Tuyến tiền liệt", "Tinh hoàn", "Dương vật"],
-  },
-  {
-    icon: "mdi-ribbon",
-    title: "Vú - Phụ khoa",
-    color: "#d6457f",
-    organs: ["Tuyến vú", "Tử cung", "Buồng trứng", "Âm hộ - Âm đạo"],
-  },
-  {
-    icon: "mdi-hand-back-left-outline",
-    title: "Da",
-    color: "#c0785a",
-    organs: ["Da & TP phụ thuộc"],
-  },
-  {
-    icon: "mdi-ear-hearing",
-    title: "Đầu cổ - Mắt",
-    color: "#4f6bd8",
-    organs: ["Tai mũi họng", "Răng hàm mặt", "Tuyến nước bọt", "Mắt"],
-  },
-  {
-    icon: "mdi-butterfly-outline",
-    title: "Nội tiết",
-    color: "#7f8c2d",
-    organs: ["Tuyến giáp", "Tuyến thượng thận", "Tuyến yên"],
-  },
-  {
-    icon: "mdi-blood-bag",
-    title: "Hạch - Lách - Ức",
-    color: "#a93226",
-    organs: ["Hạch", "Lách", "Tuyến ức"],
-  },
-  {
-    icon: "mdi-dots-horizontal",
-    title: "Khác",
-    color: "#64748b",
-    organs: [],
-  },
-];
-
-const listedOrgans = new Set(featuredCategories.flatMap(category => category.organs));
-const categoryOrganIds = (names: string[]) =>
-  organs.value
-    .filter(organ => names.length ? names.includes(organ.name) : !listedOrgans.has(organ.name))
-    .map(organ => organ.id as number);
+const categoryOrganIds = (category: LibraryGroup) =>
+  organs.value.filter(organ => libraryGroupOf(organ.name) === category).map(organ => organ.id as number);
 
 const categoryCounts = ref<(number | null)[]>(featuredCategories.map(() => null));
 const loadCategoryCounts = async () => {
   categoryCounts.value = await Promise.all(featuredCategories.map((category) => {
-    const organIds = categoryOrganIds(category.organs);
+    const organIds = categoryOrganIds(category);
     return organIds.length ? count({ status: ["published"], organIds }) : null;
   }));
 };
@@ -466,7 +387,7 @@ const loadCategoryCounts = async () => {
 // The organ filter offers each group as one choice, and shows a fully selected
 // group as one chip. selectedOrgans always holds the single organs.
 const organGroups = computed(() => featuredCategories
-  .map((category, index) => ({ id: `group-${index}`, name: tr(category.title), ids: categoryOrganIds(category.organs) }))
+  .map((category, index) => ({ id: `group-${index}`, name: tr(category.title), ids: categoryOrganIds(category) }))
   .filter(group => group.ids.length > 1));
 const organChoices = computed(() => [
   ...organGroups.value.map(group => ({

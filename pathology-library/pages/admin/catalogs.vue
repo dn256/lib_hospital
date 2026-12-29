@@ -3,6 +3,9 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { isSameCatalogName, useCatalogs } from '~/composables/useCatalogs'
 import { useSupabaseClient } from '~/composables/useSupabaseClient'
 import { usePermissions } from '~/composables/usePermissions'
+import { diagnosisParts } from '~/utils/diagnosisTitle'
+import { cleanIcdoCode, icdoCodeTerms, icdoTermOf } from '~/utils/icdoLookup'
+import { libraryGroupOf } from '~/utils/libraryGroups'
 
 definePageMeta({
     layout: 'admin',
@@ -10,12 +13,12 @@ definePageMeta({
 })
 
 const supabase = useSupabaseClient()
-const { organs, diagnoses, tags, loadAll } = useCatalogs()
+const { organs, diagnoses, tags, loadAll, loadUsage } = useCatalogs()
 const { isAdmin, canManageCatalogs } = usePermissions()
-const { matchesText, vietnameseFilter } = useVietnameseFilter()
+const { matchesText } = useVietnameseFilter()
 
-// Active tab
-const activeTab = ref('organs')
+type CatalogTab = 'organs' | 'diagnoses' | 'tags'
+const activeTab = ref<CatalogTab>('organs')
 
 // Dialog state
 const dialog = ref(false)
@@ -25,7 +28,6 @@ const isEditing = computed(() => !!editingItem.value?.id)
 // Form data
 const form = ref({
     name: '',
-    parent_id: null as number | null,
     icdo_code: '',
     is_active: true
 })
@@ -34,7 +36,7 @@ const form = ref({
 const loading = ref(false)
 const saving = ref(false)
 
-const tabItems = [
+const tabItems: { value: CatalogTab; label: string; icon: string }[] = [
     { value: 'organs', label: 'Cơ quan', icon: 'mdi-human' },
     { value: 'diagnoses', label: 'Chẩn đoán', icon: 'mdi-bacteria' },
     { value: 'tags', label: 'Thẻ', icon: 'mdi-tag-multiple' },
@@ -52,8 +54,47 @@ const refresh = async () => {
     } finally {
         loading.value = false
     }
+    void refreshUsage()
 }
 onMounted(refresh)
+
+// Number of cases that use each entry. Null while it is not known.
+const usage = ref<Awaited<ReturnType<typeof loadUsage>> | null>(null)
+const refreshUsage = async () => {
+    try {
+        usage.value = await loadUsage()
+    } catch (e) {
+        console.error('Error counting cases:', e)
+        usage.value = null
+    }
+}
+const usageOf = (item: any) => usage.value ? usage.value[activeTab.value].get(item.id) ?? 0 : null
+
+// The ICD-O table is large, so it is read only when the diagnoses are shown.
+const codeTerms = ref<Map<string, string> | null>(null)
+watch(activeTab, async (tab) => {
+    if (tab !== 'diagnoses' || codeTerms.value) return
+    try {
+        const table = await $fetch<any>('/icdo-data/icdo4-catalog.json')
+        codeTerms.value = icdoCodeTerms(table.morphology, table.deletedMorphologyCodes)
+    } catch (e) {
+        console.error('Error loading the ICD-O table:', e)
+    }
+})
+const unknownCode = (code: string) => !!code && !!codeTerms.value && icdoTermOf(codeTerms.value, code) === undefined
+
+// What a person should look at in the code of a diagnosis.
+const codeView = (item: any) => {
+    const code = cleanIcdoCode(item.icdo_code)
+    const inName = diagnosisParts(item.name).icdo
+    const notes: string[] = []
+    if (item.icdo_code?.trim() && !code) notes.push(`Không đọc được mã "${item.icdo_code.trim()}"`)
+    if (!code && inName) notes.push(`Mã ${inName} chỉ có trong tên`)
+    if (code && inName && code !== inName) notes.push(`Trong tên ghi ${inName}`)
+    if (unknownCode(code)) notes.push('Không có trong bảng ICD-O')
+    return { code, inName, notes }
+}
+const codeViews = computed(() => new Map(activeTab.value === 'diagnoses' ? diagnoses.value.map(item => [item.id, codeView(item)]) : []))
 
 const currentItems = computed(() => {
     switch (activeTab.value) {
@@ -66,12 +107,25 @@ const currentItems = computed(() => {
 
 const searchKeyword = ref('')
 
+const show = ref<'all' | 'unused' | 'codes'>('all')
+const inView = (item: any, view = show.value) =>
+    view === 'unused' ? usageOf(item) === 0
+        : view === 'codes' ? !!codeViews.value.get(item.id)?.notes.length
+            : true
+const viewOptions = computed(() => {
+    const total = (view: 'unused' | 'codes') => currentItems.value.filter((item: any) => inView(item, view)).length
+    return [
+        { value: 'all', label: 'Tất cả' },
+        ...(usage.value ? [{ value: 'unused', label: `Chưa có ca (${total('unused')})` }] : []),
+        ...(activeTab.value === 'diagnoses' ? [{ value: 'codes', label: `Mã cần xem lại (${total('codes')})` }] : []),
+    ]
+})
+
 const filteredItems = computed(() => {
     const keyword = searchKeyword.value
-    if (!keyword?.trim()) return currentItems.value
-    return currentItems.value.filter((item: any) =>
-        matchesText([item.id, item.name, item.icdo_code], keyword)
-    )
+    return currentItems.value.filter((item: any) => inView(item) && (!keyword?.trim() ||
+        matchesText([item.id, item.name, item.icdo_code, codeViews.value.get(item.id)?.code], keyword)
+    ))
 })
 
 // Pagination
@@ -89,17 +143,16 @@ const paginatedItems = computed(() => {
 const pageFrom = computed(() => filteredItems.value.length === 0 ? 0 : (currentPage.value - 1) * pageSize.value + 1)
 const pageTo = computed(() => Math.min(currentPage.value * pageSize.value, filteredItems.value.length))
 const rowNumber = (index: number) => (currentPage.value - 1) * pageSize.value + index + 1
-const parentName = (parentId: number | null) => {
-    if (!parentId) return ''
-    return currentItems.value.find((item: any) => item.id === parentId)?.name || `ID ${parentId}`
-}
 
 // Reset page when tab or search changes
 watch(activeTab, () => {
     searchKeyword.value = ''
+    show.value = 'all'
     currentPage.value = 1
 })
-watch(searchKeyword, () => { currentPage.value = 1 })
+watch([searchKeyword, show], () => { currentPage.value = 1 })
+// Saving or deleting can leave the last page empty.
+watch(totalPages, (pages) => { currentPage.value = Math.min(currentPage.value, pages) })
 watch(pageSize, () => { currentPage.value = 1 })
 
 const tableName = computed(() => activeTab.value)
@@ -107,7 +160,7 @@ const tableName = computed(() => activeTab.value)
 // Open create dialog
 const openCreateDialog = () => {
     editingItem.value = null
-    form.value = { name: '', parent_id: null, icdo_code: '', is_active: true }
+    form.value = { name: '', icdo_code: '', is_active: true }
     dialog.value = true
 }
 
@@ -116,12 +169,36 @@ const openEditDialog = (item: any) => {
     editingItem.value = item
     form.value = {
         name: item.name || '',
-        parent_id: item.parent_id || null,
-        icdo_code: item.icdo_code || '',
+        // Text without a readable code stays as it is, so that saving never drops it unseen.
+        icdo_code: cleanIcdoCode(item.icdo_code) || item.icdo_code?.trim() || '',
         is_active: item.is_active ?? true
     }
     dialog.value = true
 }
+
+// Help under the fields of the form
+const typedCode = computed(() => cleanIcdoCode(form.value.icdo_code))
+const codeError = computed(() => activeTab.value === 'diagnoses' && !!form.value.icdo_code?.trim() && !typedCode.value
+    ? 'Chưa đúng dạng. Mã gồm 4 hoặc 5 ký tự, dấu / và 1 số, ví dụ 8010/3.' : '')
+const codeInTypedName = computed(() => diagnosisParts(form.value.name).icdo)
+const codeHint = computed(() => {
+    if (!typedCode.value) return ''
+    if (unknownCode(typedCode.value)) return 'Không có trong bảng ICD-O, hãy kiểm tra lại.'
+    return (codeTerms.value && icdoTermOf(codeTerms.value, typedCode.value)) ?? ''
+})
+const storedCodeText = computed(() => {
+    const stored = editingItem.value?.icdo_code
+    return stored && typedCode.value && stored !== typedCode.value ? stored : ''
+})
+const groupHint = computed(() => {
+    if (activeTab.value !== 'organs' || !form.value.name.trim()) return ''
+    const group = libraryGroupOf(form.value.name).title
+    const before = isEditing.value ? libraryGroupOf(editingItem.value.name).title : group
+    return before === group ? `Nhóm ở Thư viện: ${group}`
+        : `Đổi tên này sẽ chuyển cơ quan từ nhóm "${before}" sang nhóm "${group}" ở Thư viện.`
+})
+const nameHint = computed(() => activeTab.value === 'diagnoses' && form.value.name.trim().length > 120
+    ? 'Tên khá dài. Nên chỉ ghi tên bệnh, phần nhận xét để ở mô tả hoặc ghi chú của ca.' : groupHint.value)
 
 // The database skips rows that the account may not change and reports no error.
 const notChanged = 'Không có gì thay đổi. Mục này không còn tồn tại hoặc bạn không có quyền.'
@@ -129,7 +206,7 @@ const notChanged = 'Không có gì thay đổi. Mục này không còn tồn t�
 // Save item
 const saveItem = async () => {
     const name = form.value.name.trim()
-    if (!name) return
+    if (!name || codeError.value) return
 
     const nameChanged = !isEditing.value || !isSameCatalogName(editingItem.value.name, name)
     const duplicate = nameChanged && currentItems.value.find((item: any) =>
@@ -142,11 +219,8 @@ const saveItem = async () => {
         const data: any = { name }
 
         // Send empty fields as null so that clearing one also clears it in the database.
-        if (activeTab.value === 'organs' || activeTab.value === 'diagnoses') {
-            data.parent_id = form.value.parent_id || null
-        }
         if (activeTab.value === 'diagnoses') {
-            data.icdo_code = form.value.icdo_code?.trim() || null
+            data.icdo_code = typedCode.value || null
         }
         if (activeTab.value === 'organs') {
             data.is_active = form.value.is_active
@@ -181,10 +255,26 @@ const saveItem = async () => {
 }
 
 // Delete item
+const usedBy = {
+    organs: ['case_versions', 'organ_id'],
+    diagnoses: ['case_versions', 'diagnosis_id'],
+    tags: ['case_version_tags', 'tag_id'],
+} as const
 const deleteItem = async (item: any) => {
-    if (!confirm(`Bạn có chắc muốn xóa "${item.name}"?`)) return
-
     try {
+        // Ask the database again: the counts on the page may be old.
+        const [table, column] = usedBy[activeTab.value]
+        const { count, error: countError } = await supabase
+            .from(table)
+            .select(column, { count: 'exact', head: true })
+            .eq(column, item.id)
+        if (countError) throw countError
+        if (count) {
+            alert(`Không xóa được "${item.name}" vì đang có ca bệnh sử dụng.`)
+            return
+        }
+        if (!confirm(`Bạn có chắc muốn xóa "${item.name}"?`)) return
+
         const { data: deleted, error } = await supabase
             .from(tableName.value)
             .delete()
@@ -196,16 +286,10 @@ const deleteItem = async (item: any) => {
     } catch (e: any) {
         console.error('Error deleting:', e)
         alert(e.code === '23503'
-            ? `Không xóa được "${item.name}" vì đang có ca bệnh hoặc mục con sử dụng.`
+            ? `Không xóa được "${item.name}" vì đang có dữ liệu khác sử dụng.`
             : e.message || 'Lỗi khi xóa')
     }
 }
-
-// Get parent options for select
-const parentOptions = computed(() => {
-    const items = activeTab.value === 'organs' ? organs.value : diagnoses.value
-    return items?.filter(i => i.id !== editingItem.value?.id) || []
-})
 
 const dialogTitle = computed(() => {
     const tabLabel = tabItems.find(t => t.value === activeTab.value)?.label || 'mục'
@@ -239,7 +323,7 @@ const dialogTitle = computed(() => {
             <v-card-text>
                 <!-- Toolbar -->
                 <div class="toolbar mb-4">
-                    <v-text-field v-model="searchKeyword" placeholder="Tìm theo tên, mã hoặc ID dữ liệu..."
+                    <v-text-field v-model="searchKeyword" placeholder="Tìm theo tên, mã, ID"
                         prepend-inner-icon="mdi-magnify" variant="outlined" density="compact" hide-details clearable
                         class="search-input" />
                     <v-btn v-if="canManageCatalogs" color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">
@@ -248,6 +332,12 @@ const dialogTitle = computed(() => {
                     <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="refresh" :loading="loading">
                         Làm mới
                     </v-btn>
+                    <v-btn-toggle v-model="show" mandatory density="compact" variant="outlined" color="primary"
+                        class="view-toggle" aria-label="Lọc danh mục">
+                        <v-btn v-for="option in viewOptions" :key="option.value" :value="option.value" size="small">
+                            {{ option.label }}
+                        </v-btn>
+                    </v-btn-toggle>
                 </div>
 
                 <v-alert v-if="loadError" type="error" variant="tonal" class="mb-4" role="alert">
@@ -265,8 +355,9 @@ const dialogTitle = computed(() => {
                             <th>STT</th>
                             <th>Tên</th>
                             <th v-if="activeTab === 'diagnoses'">Mã ICD-O</th>
-                            <th v-if="activeTab !== 'tags'">Mục cha</th>
+                            <th v-if="activeTab === 'organs'">Nhóm ở Thư viện</th>
                             <th v-if="activeTab === 'organs'">Trạng thái</th>
+                            <th class="text-right text-no-wrap">Số ca</th>
                             <th class="text-right">Thao tác</th>
                         </tr>
                     </thead>
@@ -277,19 +368,18 @@ const dialogTitle = computed(() => {
                             </td>
                             <td>{{ item.name }}</td>
                             <td v-if="activeTab === 'diagnoses'">
-                                <code v-if="item.icdo_code">{{ item.icdo_code }}</code>
+                                <code v-if="codeViews.get(item.id)?.code">{{ codeViews.get(item.id)?.code }}</code>
                                 <span v-else class="text-grey-darken-2">-</span>
+                                <div v-for="note in codeViews.get(item.id)?.notes" :key="note" class="code-note">{{ note }}</div>
                             </td>
-                            <td v-if="activeTab !== 'tags'">
-                                <span v-if="item.parent_id">{{ parentName(item.parent_id) }}</span>
-                                <span v-else class="text-grey-darken-2">-</span>
-                            </td>
+                            <td v-if="activeTab === 'organs'">{{ libraryGroupOf(item.name).title }}</td>
                             <td v-if="activeTab === 'organs'">
                                 <v-chip :color="item.is_active ? 'success' : 'blue-grey-darken-2'" size="small" variant="tonal">
                                     {{ item.is_active ? 'Đang dùng' : 'Đã tắt' }}
                                 </v-chip>
                             </td>
-                            <td class="text-right">
+                            <td class="text-right">{{ usageOf(item) ?? '-' }}</td>
+                            <td class="text-right text-no-wrap">
                                 <v-btn v-if="canManageCatalogs" icon variant="text" size="small" color="primary" :aria-label="`Sửa ${item.name}`"
                                     @click="openEditDialog(item)">
                                     <v-icon>mdi-pencil</v-icon>
@@ -303,9 +393,9 @@ const dialogTitle = computed(() => {
                             </td>
                         </tr>
                         <tr v-if="filteredItems.length === 0">
-                            <td :colspan="activeTab === 'tags' ? 3 : activeTab === 'diagnoses' ? 5 : 5"
+                            <td :colspan="activeTab === 'tags' ? 4 : activeTab === 'diagnoses' ? 5 : 6"
                                 class="text-center py-8 text-grey-darken-2">
-                                {{ searchKeyword ? 'Không tìm thấy mục nào' : 'Chưa có dữ liệu' }}
+                                {{ searchKeyword || show !== 'all' ? 'Không tìm thấy mục nào' : 'Chưa có dữ liệu' }}
                             </td>
                         </tr>
                     </tbody>
@@ -358,17 +448,24 @@ const dialogTitle = computed(() => {
                 <v-card-text>
                     <v-form @submit.prevent="saveItem">
                         <v-text-field v-model="form.name" label="Tên *" variant="outlined" density="comfortable"
-                            autofocus :rules="[v => !!v || 'Tên là bắt buộc']" />
+                            autofocus :rules="[v => !!v || 'Tên là bắt buộc']" :hint="nameHint" persistent-hint />
 
-                        <v-autocomplete v-if="activeTab !== 'tags'" v-model="form.parent_id" :items="parentOptions"
-                            item-title="name" item-value="id" label="Mục cha (tùy chọn)" variant="outlined"
-                            density="comfortable" clearable :custom-filter="vietnameseFilter" />
+                        <template v-if="activeTab === 'diagnoses'">
+                            <v-text-field v-model="form.icdo_code" label="Mã ICD-O" class="mt-3"
+                                variant="outlined" density="comfortable" placeholder="VD: 8010/3"
+                                :error-messages="codeError" :hint="codeHint" persistent-hint />
+                            <p v-if="storedCodeText" class="form-note">
+                                Dữ liệu đang ghi "{{ storedCodeText }}". Khi lưu sẽ ghi lại thành {{ typedCode }}.
+                            </p>
+                            <v-btn v-if="codeInTypedName && codeInTypedName !== typedCode" variant="tonal" size="small"
+                                class="mt-2" @click="form.icdo_code = codeInTypedName">
+                                Dùng mã trong tên: {{ codeInTypedName }}
+                            </v-btn>
+                        </template>
 
-                        <v-text-field v-if="activeTab === 'diagnoses'" v-model="form.icdo_code" label="Mã ICD-O"
-                            variant="outlined" density="comfortable" placeholder="VD: 8010/3" />
-
-                        <v-switch v-if="activeTab === 'organs'" v-model="form.is_active" label="Đang hoạt động"
-                            color="success" />
+                        <v-switch v-if="activeTab === 'organs'" v-model="form.is_active" label="Cho chọn khi nhập ca"
+                            color="success" class="mt-3" persistent-hint
+                            hint="Khi tắt, cơ quan không còn trong danh sách chọn lúc tạo hoặc sửa ca. Các ca cũ giữ nguyên và vẫn tìm được ở Thư viện." />
                     </v-form>
                 </v-card-text>
                 <v-card-actions>
@@ -437,6 +534,22 @@ const dialogTitle = computed(() => {
 .dialog-title {
     font-family: 'Crimson Pro', serif;
     border-bottom: 1px solid #e5e7eb;
+}
+
+.view-toggle {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.code-note {
+    color: #9a3412;
+    font-size: 0.8rem;
+}
+
+.form-note {
+    margin: 0.5rem 0 0;
+    color: #555;
+    font-size: 0.85rem;
 }
 
 /* Pagination */
