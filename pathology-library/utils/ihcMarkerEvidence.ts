@@ -29,7 +29,7 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
   AMACR: nordiqcEvidence(
     'Bào tương dạng hạt',
     'Trong ung thư biểu mô tuyến tiền liệt, tế bào u thường bắt màu bào tương dạng hạt rõ, từ yếu đến mạnh. Đây là marker dương hỗ trợ và phải được đọc cùng hình thái cũng như marker tế bào đáy.',
-    'Tuyến tiền liệt tăng sản thường âm tính hoặc chỉ bắt màu khu trú, yếu. AMACR âm tính không loại trừ ung thư biểu mô tuyến tiền liệt; AMACR dương tính cũng không đặc hiệu tuyệt đối cho ác tính.',
+    'Tuyến tiền liệt quá sản thường âm tính hoặc chỉ bắt màu khu trú, yếu. AMACR âm tính không loại trừ ung thư biểu mô tuyến tiền liệt; AMACR dương tính cũng không đặc hiệu tuyệt đối cho ác tính.',
     'Thận là chứng dương phù hợp: biểu mô ống lượn gần phải bắt màu dạng hạt vừa đến mạnh; phần lớn ống lượn xa và một số tế bào lá thành bao Bowman bắt màu yếu. Tuyến tiền liệt lành là chứng âm, có thể chỉ bắt màu khu trú yếu.',
     [
       'Hỗ trợ phân biệt tuyến tiền liệt lành hoặc tân sản nội biểu mô tuyến tiền liệt với ung thư biểu mô tuyến tiền liệt.',
@@ -46,7 +46,7 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
     '“Âm tính” có ý nghĩa là mất biểu hiện nhân thật sự trong tế bào u với chứng nội dương. Biểu hiện BAP1 còn bảo tồn không loại trừ mesothelioma ác tính vì độ nhạy của hiện tượng mất BAP1 không tuyệt đối.',
     'Amidan và ruột thừa cung cấp nhiều quần thể chứng dương nhân; trong mô u, tế bào mô đệm còn bắt màu là chứng nội quan trọng trước khi gọi mất BAP1.',
     [
-      'Hỗ trợ phân biệt mesothelioma ác tính với tăng sản trung biểu mô phản ứng trong một panel phù hợp.',
+      'Hỗ trợ phân biệt mesothelioma ác tính với quá sản trung biểu mô phản ứng trong một panel phù hợp.',
       'Đánh giá mất BAP1 trong các bối cảnh u khác phải theo tiêu chí chuyên biệt của từng thực thể, không suy diễn từ thuật toán mesothelioma.',
     ],
     [
@@ -88,7 +88,7 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
     'DOG1 âm tính không loại trừ hoàn toàn GIST. Trong báo cáo ngoại kiểm, leiomyosarcoma được dùng làm mô u âm; chẩn đoán vẫn phải dựa vào hình thái và panel cơ trơn/Schwann khi cần.',
     'Tế bào kẽ Cajal ở ruột thừa là chứng dương nhạy, bắt màu màng rõ. Biểu mô đáy hốc tuyến, nội mô và cơ trơn mạch có thể bắt màu yếu và không nên bị diễn giải nhầm.',
     [
-      'Hỗ trợ chẩn đoán u mô đệm đường tiêu hóa, đặc biệt khi phối hợp CD117 và CD34.',
+      'Hỗ trợ chẩn đoán u mô đệm dạ dày-ruột, đặc biệt khi phối hợp CD117 và CD34.',
       'Phân biệt GIST với u cơ trơn hoặc u bao dây thần kinh bằng panel DOG1, CD117, desmin, SMA và S100/SOX10.',
     ],
     [
@@ -98,7 +98,7 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
   ),
   GATA3: nordiqcEvidence(
     'Nhân',
-    'Bắt màu nhân trong tế bào u hỗ trợ biệt hóa tuyến vú hoặc biểu mô đường niệu (niệu mạc) trong đúng bối cảnh. Carcinôm đường niệu thường biểu hiện rộng; ung thư vú bộ ba âm tính có thể biểu hiện yếu hoặc không đồng nhất.',
+    'Bắt màu nhân trong tế bào u hỗ trợ biệt hóa tuyến vú hoặc biểu mô đường niệu trong đúng bối cảnh. Carcinôm đường niệu thường biểu hiện rộng; ung thư vú bộ ba âm tính có thể biểu hiện yếu hoặc không đồng nhất.',
     'Âm tính không loại trừ nguồn gốc vú, đặc biệt ở carcinôm vú bộ ba âm tính, và không loại trừ carcinôm đường niệu biệt hóa kém. Dương tính cũng không đặc hiệu tuyệt đối cho hai nguồn gốc này.',
     'Tế bào podocyte và biểu mô ống góp ở thận, tế bào T hỗ trợ ở amidan và biểu mô lát vùng đáy-trung gian cổ tử cung là các quần thể chứng dương. Carcinoma phổi âm đã biết hỗ trợ đánh giá độ đặc hiệu.',
     [
@@ -114,7 +114,7 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
     'Nhân',
     'Tín hiệu nhân rõ trong tế bào u hỗ trợ mạnh nguồn gốc tuyến tiền liệt, kể cả khi PSA hoặc PAP giảm ở carcinoma biệt hóa kém.',
     'Âm tính làm giảm khả năng nguồn gốc tuyến tiền liệt nhưng không loại trừ tuyệt đối. Phải đọc cùng PSA, PAP, P501S, hình thái và tiền sử điều trị.',
-    'Biểu mô lòng tuyến tiền liệt tăng sản là chứng dương mạnh; tế bào Sertoli bắt màu yếu đến vừa có thể giúp kiểm tra độ nhạy. Biểu mô ruột thừa và carcinoma đại tràng âm đã biết hỗ trợ độ đặc hiệu.',
+    'Biểu mô lòng tuyến tiền liệt quá sản là chứng dương mạnh; tế bào Sertoli bắt màu yếu đến vừa có thể giúp kiểm tra độ nhạy. Biểu mô ruột thừa và carcinoma đại tràng âm đã biết hỗ trợ độ đặc hiệu.',
     [
       'Xác định nguồn gốc tuyến tiền liệt ở carcinoma di căn hoặc carcinoma chưa rõ nguyên phát.',
       'Bổ trợ PSA/PAP/P501S khi khối u biệt hóa kém hoặc đã điều trị.',
@@ -126,11 +126,11 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
   ),
   p16: nordiqcEvidence(
     'Nhân và bào tương',
-    'Kiểu “block” là bắt màu nhân và bào tương mạnh, liên tục trong quần thể tế bào tổn thương theo tiêu chí của từng cơ quan. Trong chỉ định phù hợp, kiểu này hỗ trợ tổn thương liên quan HPV hoạt động.',
+    'Kiểu “block” là bắt màu nhân và bào tương mạnh, liên tục trong quần thể tế bào tổn thương theo tiêu chí của từng cơ quan. Trong chỉ định phù hợp, kiểu này hỗ trợ tổn thương liên quan đến HPV hoạt động.',
     'Kiểu rải rác, loang lổ hoặc không liên tục không tương đương kiểu block. p16 âm tính không tự loại trừ HPV và p16 dương tính không phải xét nghiệm phát hiện HPV trực tiếp.',
     'Amidan cung cấp tế bào biểu mô hốc, đại thực bào hoặc tế bào tua rải rác bắt màu; biểu mô lát cổ tử cung bình thường phần lớn âm. Nên có mô tổn thương dương kiểu block đã biết khi thẩm định.',
     [
-      'Hỗ trợ đánh giá tổn thương biểu mô cổ tử cung và một số carcinoma tế bào vảy đầu cổ theo đúng chỉ định.',
+      'Hỗ trợ đánh giá tổn thương biểu mô cổ tử cung và một số carcinoma tế bào gai đầu cổ theo đúng chỉ định.',
       'Đọc cùng p40/p63/CK5, hình thái và xét nghiệm HPV khi thuật toán yêu cầu.',
     ],
     [
@@ -182,9 +182,9 @@ export const IHC_MARKER_EVIDENCE: Record<string, IhcMarkerEvidence> = {
   ),
   WT1: nordiqcEvidence(
     'Nhân',
-    'Bắt màu nhân hỗ trợ carcinoma thanh dịch buồng trứng/vòi tử cung và mesothelioma trong panel phù hợp. Ý nghĩa thay đổi theo thực thể và clone sử dụng.',
+    'Bắt màu nhân hỗ trợ carcinoma thanh dịch buồng trứng/vòi trứng và mesothelioma trong panel phù hợp. Ý nghĩa thay đổi theo thực thể và clone sử dụng.',
     'WT1 âm tính không loại trừ tuyệt đối nguồn gốc Müller hoặc trung biểu mô. Carcinoma tuyến phổi thường âm trong panel phân biệt với mesothelioma nhưng không được dùng WT1 đơn độc.',
-    'Biểu mô và cơ trơn vòi tử cung, podocyte và tế bào lá thành cầu thận là chứng dương nhân phù hợp. Ống thận và carcinoma tuyến phổi âm đã biết hỗ trợ đánh giá độ đặc hiệu.',
+    'Biểu mô và cơ trơn vòi trứng, podocyte và tế bào lá thành cầu thận là chứng dương nhân phù hợp. Ống thận và carcinoma tuyến phổi âm đã biết hỗ trợ đánh giá độ đặc hiệu.',
     [
       'Hỗ trợ phân loại carcinoma thanh dịch vùng Müller khi phối hợp PAX8, ER và p53.',
       'Hỗ trợ phân biệt mesothelioma với carcinoma tuyến khi phối hợp calretinin, podoplanin, CK5, claudin-4 và marker biểu mô.',
