@@ -96,8 +96,10 @@ for (const [text, code] of Object.entries({ 'ICD-O: 8932/ 0': '8932/0', 'ICD-O: 
 }
 const codeTerms = icdoCodeTerms(data.morphology, data.deletedMorphologyCodes)
 for (const code of ['8071/3', '80710/3', '90845/0', '8042/3', '8600/3']) assert.ok(codeTerms.has(code), `${code} must be known`)
-for (const code of ['9992/0', '9994/0']) assert.ok(!codeTerms.has(code), `${code} is not an ICD-O code`)
+for (const code of ['9992/0', '9994/0', '9995/0', '8721/0', '8640/0', '9670/3']) assert.ok(!codeTerms.has(code), `${code} is not an ICD-O code`)
 assert.equal(codeTerms.get('8600/3'), 'Thecoma, malignant')
+assert.equal(codeTerms.get('8261/2'), 'Villous adenoma, high-grade')
+assert.equal(codeTerms.get('8263/2'), 'Tubulovillous adenoma, high-grade')
 assert.ok(icdoTermOf(codeTerms, '8144/6'), 'metastatic behaviour may follow any malignant code')
 assert.equal(icdoTermOf(codeTerms, '8721/0'), undefined)
 
