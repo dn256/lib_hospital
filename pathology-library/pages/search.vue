@@ -4,7 +4,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { libraryModule, type LibraryModuleId } from '~/utils/libraryModules'
 import { morphologyCodeForms, normalizePathologySearch, pathologySearchScore } from '~/utils/pathologySearch'
 import { diagnosisParts } from '~/utils/diagnosisTitle'
-import { icdoSearchText, translateIcdoTerm } from '~/utils/icdoVietnamese'
+import { icdoSearchTexts, translateIcdoTerm } from '~/utils/icdoVietnamese'
 
 definePageMeta({ layout: 'library', middleware: 'auth' })
 
@@ -117,7 +117,7 @@ const codeResults = async (query: string) => {
       id: `${kind}-${item.code}`,
       title: `${item.code} · ${english.value ? item.preferred : translated || item.preferred}`,
       subtitle: translated ? (english.value ? translated : item.preferred) : undefined,
-      fields: [item.code, item.legacyCode, item.preferred, icdoSearchText(item.preferred), item.terms.map(term => term.term)],
+      fields: [item.code, item.legacyCode, item.preferred, icdoSearchTexts(item.preferred), item.terms.map(term => term.term)],
       exactCode: item.code,
       to: { path: '/icdo', query: { code: item.code, kind } },
     }

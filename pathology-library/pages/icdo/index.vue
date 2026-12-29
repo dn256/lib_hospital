@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { organTileStyle } from '~/utils/organTiles'
 import { normalizePathologySearch, pathologyAliasExpansions, pathologySearchScore } from '~/utils/pathologySearch'
-import { icdoSearchText, translateIcdoTerm } from '~/utils/icdoVietnamese'
+import { icdoSearchTexts, icdoSpellings, translateIcdoTerm } from '~/utils/icdoVietnamese'
 import { COMMON_SITES, existingStems, isUsualSite, matchesCode, matchesTones, previousCodes, spokenText, withdrawnTargets, type IcdoMorphology } from '~/utils/icdoLookup'
 
 definePageMeta({ layout: 'library', middleware: 'auth' })
@@ -251,12 +251,12 @@ onMounted(async () => {
     const response = await fetch('/icdo-data/icdo4-catalog.json')
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const data = await response.json() as Catalog
-    const texts = (term: string) => [term, icdoSearchText(term)]
-    morphologyIndex.value = data.morphology.map(entry => ({ entry, spoken: spokenText(entry.terms.map(item => translateIcdoTerm(item.term).text).join(' | ')), fields: [entry.code, ...entry.terms.flatMap(item => texts(item.term))].filter(Boolean) }))
+    const texts = (term: string) => [term, ...icdoSearchTexts(term)]
+    morphologyIndex.value = data.morphology.map(entry => ({ entry, spoken: spokenText(entry.terms.flatMap(item => icdoSpellings(item.term)).join(' | ')), fields: [entry.code, ...entry.terms.flatMap(item => texts(item.term))].filter(Boolean) }))
     topographyIndex.value = [...data.topography, ...data.optionalTopography].map(entry => ({
       entry,
       fields: entry.terms.flatMap(item => texts(item.term)).map(normalizePathologySearch).filter(Boolean),
-      spoken: spokenText(entry.terms.map(item => translateIcdoTerm(item.term).text).join(' | ')),
+      spoken: spokenText(entry.terms.flatMap(item => icdoSpellings(item.term)).join(' | ')),
       names: [entry.preferred.replace(/, NOS$/, ''), vietnamese(entry.preferred).replace(' (NOS)', '')].map(normalizePathologySearch).filter(Boolean),
     }))
     stems.value = existingStems(data.morphology)
@@ -351,7 +351,7 @@ onMounted(async () => {
               <span>{{ behaviour === 'all' ? tr('Thử tên ngắn hơn, tên tiếng Anh hoặc 4 số đầu của mã.') : tr('Thử bỏ lọc tính chất u, hoặc gõ tên ngắn hơn.') }}</span>
             </div>
             <button v-if="visibleDiagnoses.length < search.entries.length" class="load-more" @click="limit += 40">{{ tr('Xem thêm') }} ({{ (search.entries.length - visibleDiagnoses.length).toLocaleString('vi-VN') }})</button>
-            <p class="hint">{{ tr('NOS: tên chung, khi báo cáo không ghi rõ típ. Tên chưa có tiếng Việt được giữ nguyên tiếng Anh theo bảng gốc.') }}</p>
+            <p class="hint">{{ tr('NOS: tên chung, khi báo cáo không ghi rõ týp. Tên chưa có tiếng Việt được giữ nguyên tiếng Anh theo bảng gốc.') }}</p>
           </section>
         </div>
 
