@@ -1,3 +1,5 @@
+import { ICDO_MORPHOLOGY_NAMES, ICDO_TOPOGRAPHY_NAMES } from './icdoVietnameseNames'
+
 export type TranslationStatus = 'curated' | 'source-only'
 
 export type IcdoTranslation = {
@@ -38,7 +40,7 @@ const EXACT: Record<string, string> = {
   'invasive breast carcinoma of no special type': 'Ung thư biểu mô vú xâm nhập không thuộc típ đặc biệt',
   'infiltrating duct carcinoma, nos': 'Ung thư biểu mô ống xâm nhập, không định loại khác (NOS)',
   'ductal carcinoma in situ, nos': 'Ung thư biểu mô ống tại chỗ, không định loại khác (NOS)',
-  'lobular carcinoma in situ, nos': 'Tân sinh tiểu thùy tại chỗ, không định loại khác (NOS)',
+  'lobular carcinoma in situ, nos': 'Ung thư biểu mô tiểu thùy tại chỗ, không định loại khác (NOS)',
   'invasive lobular carcinoma, nos': 'Ung thư biểu mô tiểu thùy xâm nhập, không định loại khác (NOS)',
   'small cell carcinoma, nos': 'Ung thư biểu mô tế bào nhỏ, không định loại khác (NOS)',
   'large cell neuroendocrine carcinoma': 'Ung thư biểu mô thần kinh nội tiết tế bào lớn',
@@ -230,7 +232,8 @@ const SEARCH_WORDS: Array<[RegExp, string]> = [
 const ENGLISH_RESIDUE = /\b(the|with|without|cell|cells|gland|glands|lesion|disease|syndrome|associated|arising|specified|overlapping|portion|quadrant|wall|duct|lobe|cavity|pharynx|mouth|lip|tongue|palate|tonsil|nose|ear|eye|heart|pleura|peritoneum|mediastinum|testis|penis|ureter|bladder|urethra|placenta)\b/i
 
 export const translateIcdoTerm = (value: unknown): IcdoTranslation => {
-  const text = EXACT[String(value || '').trim().toLowerCase()]
+  const key = String(value || '').trim().toLowerCase()
+  const text = EXACT[key] || ICDO_TOPOGRAPHY_NAMES[key] || ICDO_MORPHOLOGY_NAMES[key]
   return text ? { text, status: 'curated' } : { text: '', status: 'source-only' }
 }
 

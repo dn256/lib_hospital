@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { COMMON_SITES, existingStems, isUsualSite, matchesCode, matchesTones, previousCodes, spokenText, withdrawnTargets } from '../utils/icdoLookup.ts'
+import { ICDO_MORPHOLOGY_NAMES, ICDO_TOPOGRAPHY_NAMES } from '../utils/icdoVietnameseNames.ts'
 
 const data = JSON.parse(await readFile(new URL('../public/icdo-data/icdo4-catalog.json', import.meta.url), 'utf8'))
 
@@ -63,6 +65,41 @@ assert.equal(morphologySearch('bcc')[0]?.code, '80900/3', 'BCC must rank basal c
 
 for (const [query, code] of Object.entries({ lung: 'C34.9', breast: 'C50.9', stomach: 'C16.9', liver: 'C22.0', thyroid: 'C73.9' })) {
   assert.ok(topographySearch(query).some(entry => entry.code === code), `${query} must resolve to ${code}`)
+}
+
+// Lookup rules: ICD-O-3.2 codes, retired codes, site tiles and Vietnamese names.
+const byCode = new Map(data.morphology.map(entry => [entry.code, entry]))
+const siteCodes = new Set(data.topography.map(entry => entry.code))
+const stems = existingStems(data.morphology)
+const previous = code => previousCodes(byCode.get(code), stems)
+assert.deepEqual(previous('81400/3'), { codes: ['8140/3'], kind: 'same' })
+assert.deepEqual(previous('80710/1'), { codes: ['8071/3'], kind: 'same' }, 'keratoacanthoma was 8071/3, never 8071/1')
+assert.deepEqual(previous('82110/3'), { codes: ['8210/3'], kind: 'same' })
+assert.equal(previous('80202/3').kind, 'near')
+assert.equal(previous('80850/2').kind, 'none')
+
+const withdrawn = withdrawnTargets(data.deletedMorphologyCodes)
+const byOldCode = query => data.morphology.filter(entry => matchesCode(entry, query, withdrawn)).map(entry => entry.code)
+for (const [query, code] of Object.entries({ '8140/3': '81400/3', '8081/2': '80700/2', '8042/3': '80410/3', '8071/3': '80710/1', '8210/3': '82110/3', '8140a/3': '8140A/3' })) {
+  assert.ok(byOldCode(query).includes(code), `${query} must lead to ${code}`)
+}
+assert.deepEqual(byOldCode('81400/3'), ['81400/3'])
+assert.equal(byOldCode('gist').length, 0)
+assert.ok(matchesTones(spokenText('Ung thư biểu mô tế bào đáy'), 'ung thư đáy'))
+assert.ok(!matchesTones(spokenText('Ung thư biểu mô tế bào đáy của da'), 'ung thư dạ dày'))
+assert.equal(spokenText('Tuỵ, hoá'), ' tụy hóa ')
+assert.ok(isUsualSite(byCode.get('81700/3'), 'C22.0'))
+
+for (const item of COMMON_SITES) {
+  assert.ok(siteCodes.has(item.site), `${item.site} must exist`)
+  for (const [code, site] of item.diagnoses.map(value => [value].flat())) {
+    assert.ok(byCode.has(code), `${code} must exist`)
+    assert.ok(!site || siteCodes.has(site), `${site} must exist`)
+  }
+}
+for (const [names, entries] of [[ICDO_MORPHOLOGY_NAMES, data.morphology], [ICDO_TOPOGRAPHY_NAMES, data.topography]]) {
+  const terms = new Set(entries.map(entry => entry.preferred.toLowerCase()))
+  for (const name of Object.keys(names)) assert.ok(terms.has(name), `"${name}" must be a preferred term`)
 }
 
 console.log(`ICD-O-4 verified: ${data.morphology.length} morphology codes, ${data.topography.length} standard topography codes, ${data.optionalTopography.length} optional topography codes.`)
