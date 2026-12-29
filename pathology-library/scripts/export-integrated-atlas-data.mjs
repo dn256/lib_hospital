@@ -66,17 +66,4 @@ for (const file of ['search-assistant.js', 'who-catalog.js', 'webpathology-catal
   fs.copyFileSync(path.join(atlasRoot, file), path.join(projectRoot, 'public', 'atlas-data', file))
 }
 
-const hmmdContext = { window: {} }
-vm.createContext(hmmdContext)
-vm.runInContext(fs.readFileSync(path.join(atlasRoot, 'hmmd-data.js'), 'utf8'), hmmdContext, {
-  filename: 'hmmd-data.js',
-})
-const hmmdDataset = hmmdContext.window.HMMD_DATASET
-if (!hmmdDataset?.cases?.length) throw new Error('HMMD dataset is empty or invalid')
-
-const hmmdDestination = path.join(projectRoot, 'server', 'data', 'hmmd-data.json')
-fs.mkdirSync(path.dirname(hmmdDestination), { recursive: true })
-fs.writeFileSync(hmmdDestination, JSON.stringify(hmmdDataset), 'utf8')
-
 console.log(`Exported ${payload.cases.length} Atlas cases and ${payload.chapters.length} organ groups`)
-console.log(`Exported ${hmmdDataset.cases.length} HMMD cases to ${hmmdDestination}`)

@@ -157,6 +157,8 @@ export const useAuth = () => {
         const { error } = await supabase.auth.signOut()
         if (error) throw error
         profile.value = null
+        // The next account on this browser may not be approved to read the cases.
+        clearNuxtState(['hmmd-dataset', 'hmmd-error'])
     }
 
     return {
