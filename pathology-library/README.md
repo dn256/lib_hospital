@@ -19,7 +19,7 @@ Ung dung Nuxt 3 tich hop thu vien mo benh hoc, Atlas GPB song ngu va cong cu tra
 - `/atlas`: 120 ho so Atlas theo 16 nhom co quan, tim kiem song ngu va tra cuu theo hinh thai.
 - `/atlas?view=who`: 4.487 muc WHO/IARC voi lien ket truc tiep den chuong/muc nguon.
 - `/atlas?view=images`: 1.004 gallery WebPathology voi lien ket truc tiep den gallery nguon.
-- `/hmmd`: tra cuu 3.924 ca HMMD theo chan doan, co quan, ICD va dau an duong/am.
+- `/hmmd`: tra cuu ca HMMD theo chan doan, co quan, ICD va dau an duong/am.
 - Atlas va HMMD deu yeu cau phien dang nhap Supabase hop le.
 - Nguoi dung da dang nhap co the thay anh va them ho so Atlas rieng; tai khoan `admin`/`editor` co the chia se noi dung.
 
@@ -66,7 +66,7 @@ Du lieu duoc xuat tu workspace Atlas hien co bang:
 npm run atlas:refresh
 ```
 
-Lenh nay tao lai cac tep trong `public/atlas-data/` va `server/data/hmmd-data.json`. Sau khi cap nhat, chay lai build va kiem tra tim kiem song ngu, lien ket nguon va cac anh dai dien.
+Lenh nay tao lai cac tep trong `public/atlas-data/`. Ca HMMD nam trong bang `lib_hospital.hmmd_cases` tren Supabase, khong luu trong kho ma. Sau khi cap nhat, chay lai build va kiem tra tim kiem song ngu, lien ket nguon va cac anh dai dien.
 
 ## Kiem tra production
 
@@ -78,7 +78,7 @@ npm run preview
 Checklist toi thieu:
 
 - Nguoi chua dang nhap vao `/atlas` hoac `/hmmd` bi chuyen den `/login` va quay lai dung trang sau khi dang nhap.
-- Goi truc tiep `/api/hmmd` khi khong co access token tra ve `401`.
+- Tai khoan chua duoc duyet khong doc duoc ca HMMD; quan tri vien bat quyen o `/admin/users`.
 - Tim `ung thu vu`, `small cell lung carcinoma`, `da day` tra dung nhom co quan.
 - Nut nguon mo dung trang WHO/IARC, PathologyOutlines, WebPathology hoac Wikimedia da gan cho ho so.
 - Them/thay anh chi thanh cong sau khi migration Atlas da duoc ap dung.
