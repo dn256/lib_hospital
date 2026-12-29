@@ -58,6 +58,26 @@ export const withdrawnTargets = (deleted: DeletedCode[]) => new Map(deleted.flat
   return item['ICDO3.2'] && target ? [[item['ICDO3.2'], `${target[1]}/${target[2]}`] as [string, string]] : []
 }))
 
+/** The code inside a stored text such as "ICD-O: 8932/ 0." as "8932/0", or '' when there is none. */
+export const cleanIcdoCode = (value: unknown) => {
+  const found = String(value ?? '').toUpperCase().match(/(?<![A-Z0-9])(\d{4}[0-9A-Z]?)\s*\/\s*(\d)(?!\d)/)
+  return found ? `${found[1]}/${found[2]}` : ''
+}
+
+/** Every morphology code of ICD-O-4 and the older codes it replaced, with the term each one stands for. */
+export const icdoCodeTerms = (morphology: IcdoMorphology[], deleted: DeletedCode[]) => {
+  const terms = new Map<string, string>()
+  const add = (code?: string, term = '') => { if (code && !terms.has(code)) terms.set(code, term) }
+  for (const entry of morphology) add(entry.code, entry.preferred)
+  for (const entry of morphology) if (entry.extension === '0') add(entry.legacyCode, entry.preferred)
+  for (const entry of morphology) for (const change of entry.changes) add(change['ICDO3.2'], change.Term)
+  for (const item of deleted) add(item['ICDO3.2'])
+  return terms
+}
+
+/** The term of a code, or undefined when there is no such code. /6 and /9 may follow any malignant code, so the table does not list them all. */
+export const icdoTermOf = (terms: Map<string, string>, code: string) => terms.get(code) ?? terms.get(code.replace(/\/[69]$/, '/3'))
+
 /** True when the query is a code, in the new or the old form, that leads to this entry. */
 export const matchesCode = (entry: IcdoMorphology, query: string, withdrawn: Map<string, string>) => {
   const text = compact(query)

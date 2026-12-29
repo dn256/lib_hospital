@@ -1,6 +1,7 @@
 import { useState } from "nuxt/app"
 import { useSupabaseClient } from "./useSupabaseClient"
 import { useVietnameseFilter } from "./useVietnameseFilter"
+import { diagnosisParts } from "~/utils/diagnosisTitle"
 
 const cleanName = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ')
 export const isSameCatalogName = (a: string, b: string) =>
@@ -15,13 +16,13 @@ export const useCatalogs = () => {
     const tags = useState<any[]>('tags', () => [])
 
     // Supabase returns at most 1000 rows per request, so read every page.
-    const fetchAll = async (table: string, columns: string) => {
+    const fetchAll = async (table: string, columns: string, order = ['id']) => {
         const pageSize = 1000
-        const page = (from: number, options?: { count: 'exact' }) => supabase
-            .from(table)
-            .select(columns, options)
-            .order('id')
-            .range(from, from + pageSize - 1)
+        const page = (from: number, options?: { count: 'exact' }): Promise<any> => {
+            let query: any = supabase.from(table).select(columns, options)
+            for (const column of order) query = query.order(column)
+            return query.range(from, from + pageSize - 1)
+        }
 
         const first = await page(0, { count: 'exact' })
         if (first.error) throw first.error
@@ -45,8 +46,32 @@ export const useCatalogs = () => {
         tags.value = t
     }
 
+    // How many cases use each entry, in any version of the case.
+    const loadUsage = async () => {
+        const [versions, versionTags] = await Promise.all([
+            fetchAll('case_versions', 'id,case_id,organ_id,diagnosis_id'),
+            fetchAll('case_version_tags', 'version_id,tag_id', ['version_id', 'tag_id'])
+        ])
+        const caseOf = new Map(versions.map(version => [version.id, version.case_id]))
+        const casesPerEntry = (pairs: [number, string][]) => {
+            const cases = new Map<number, Set<string>>()
+            for (const [entry, caseId] of pairs) cases.set(entry, (cases.get(entry) ?? new Set()).add(caseId))
+            return new Map([...cases].map(([entry, ids]) => [entry, ids.size]))
+        }
+        return {
+            organs: casesPerEntry(versions.map(version => [version.organ_id, version.case_id])),
+            diagnoses: casesPerEntry(versions.map(version => [version.diagnosis_id, version.case_id])),
+            tags: casesPerEntry(versionTags.map(row => [row.tag_id, caseOf.get(row.version_id)]))
+        }
+    }
+
+    // Organs to offer in a case form: the ones in use, and the one the case already has.
+    const organChoices = (currentId?: number | null) =>
+        organs.value.filter(organ => organ.is_active !== false || organ.id === currentId)
+
     const addDiagnosis = async (name: string) => {
-        const { data, error } = await supabase.from('diagnoses').insert({ name }).select('id,name,parent_id,icdo_code').single()
+        const icdo_code = diagnosisParts(name).icdo || null
+        const { data, error } = await supabase.from('diagnoses').insert({ name, icdo_code }).select('id,name,parent_id,icdo_code').single()
         if (error) throw error
         diagnoses.value.push(data)
         return data.id
@@ -77,5 +102,5 @@ export const useCatalogs = () => {
         return await addDiagnosis(name)
     }
 
-    return { organs, diagnoses, tags, loadAll, resolveDiagnosisId }
+    return { organs, diagnoses, tags, loadAll, loadUsage, organChoices, resolveDiagnosisId }
 }

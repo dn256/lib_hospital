@@ -26,7 +26,7 @@ const {
   deleteCase,
   search,
 } = useCases();
-const { organs, diagnoses, tags, loadAll, resolveDiagnosisId } = useCatalogs();
+const { organs, diagnoses, tags, loadAll, organChoices, resolveDiagnosisId } = useCatalogs();
 const { isAdmin, isReviewer, canEditCase } = usePermissions();
 const { profile, loadProfile } = useAuth();
 
@@ -547,7 +547,7 @@ const toggleEdit = () => {
                 <label>Cơ quan</label>
                 <v-autocomplete
                   v-model="caseDetail.organ_id"
-                  :items="organs"
+                  :items="organChoices(caseDetail.organ_id)"
                   item-title="name"
                   item-value="id"
                   placeholder="Chọn cơ quan"

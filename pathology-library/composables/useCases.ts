@@ -77,7 +77,7 @@ export const useCases = () => {
             p_publish_immediately: payload.publishImmediately ?? false
         })
         if (error) throw error
-        return data as { case_id: string; version_id: string }[] | string
+        return data as { case_id: string; version_id: string }[]
     }
 
     const clonePublished = async (caseId: string) => {
