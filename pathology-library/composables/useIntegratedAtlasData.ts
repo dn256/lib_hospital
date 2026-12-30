@@ -71,13 +71,13 @@ export const useIntegratedAtlasData = () => {
       const globalWindow = window as any
       const original = globalWindow.INTEGRATED_ATLAS_DATA
       images.value = extension?.images || {}
-      // The original labels describe pictures the extension has replaced.
-      const imageKinds: Record<string, string> = extension?.imageKinds || {}
+      // Sources, corrections and picture labels for the original cases.
+      const patches: Record<string, any> = extension?.patches || {}
       atlas.value = original && {
         ...original,
         chapters: [...(original.chapters || []), ...(extension?.chapters || [])],
         cases: [
-          ...(original.cases || []).map((item: any) => imageKinds[item.id] ? { ...item, imageKind: imageKinds[item.id] } : item),
+          ...(original.cases || []).map((item: any) => ({ ...item, ...patches[item.id] })),
           ...(extension?.cases || []),
         ],
       }

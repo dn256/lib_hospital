@@ -236,7 +236,7 @@ export const UI_ENGLISH: Record<string, string> = {
   'Mất biểu hiện': 'Loss of expression',
   'Mở ảnh lớn': 'Open larger image',
   'Ảnh cắt từ ảnh gốc để thấy rõ tế bào. Dùng để học vị trí và kiểu bắt màu, không dùng để chấm điểm hoặc thay mô chứng của phòng xét nghiệm.': 'Cropped from the original image so that cells are visible. For learning where and how a marker stains, not for scoring or replacing your laboratory controls.',
-  'Đặc điểm vi thể và dấu ấn của hồ sơ đã được so với các nguồn này.': 'The microscopic features and markers of this entry were compared with these sources.',
+  'Hồ sơ đã được so với các nguồn này. Nhiều bài báo chỉ đọc phần tóm tắt và có thể chỉ nêu một phần đặc điểm.': 'This entry was compared with these sources. Many articles were read as abstracts only and may cover just some of its features.',
   'Đọc thêm (chưa dùng để đối chiếu)': 'Further reading (not used for checking)',
   'Chưa tìm được nguồn mở đủ chi tiết để đối chiếu hồ sơ này.': 'No open source detailed enough to check this entry was found.',
   'Dương tính gợi ý': 'Positive suggests',

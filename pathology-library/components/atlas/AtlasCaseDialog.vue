@@ -171,7 +171,7 @@ const step = (by: number) => {
         <article v-if="item.sources" class="reference-panel">
           <h3>{{ tr('Nguồn đối chiếu') }}</h3>
           <template v-if="item.sources.checked.length">
-            <p>{{ tr('Đặc điểm vi thể và dấu ấn của hồ sơ đã được so với các nguồn này.') }}</p>
+            <p>{{ tr('Hồ sơ đã được so với các nguồn này. Nhiều bài báo chỉ đọc phần tóm tắt và có thể chỉ nêu một phần đặc điểm.') }}</p>
             <ul>
               <li v-for="source in item.sources.checked" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a> <span>{{ source.label }}</span></li>
             </ul>
