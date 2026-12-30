@@ -159,6 +159,7 @@ export const UI_ENGLISH: Record<string, string> = {
   'Chưa có ảnh đã xác minh': 'No verified image yet',
   'Tự thêm': 'Added by user',
   'Vi thể': 'Microscopy',
+  'Vi thể H&E': 'H&E microscopy',
   'Chưa có tên tiếng Anh': 'No English name yet',
   'Mở hồ sơ để đọc đặc điểm vi thể.': 'Open the entry to read the microscopic features.',
   'Dấu ấn hóa mô miễn dịch': 'Immunohistochemistry markers',

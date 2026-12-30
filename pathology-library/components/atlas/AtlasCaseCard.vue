@@ -43,7 +43,7 @@ defineEmits<{
 
     <div class="card-body">
       <div class="card-meta">
-        <span>{{ item.reviewPending ? tr('Chờ bác sĩ duyệt') : item.imageKind || tr('Vi thể') }}</span>
+        <span>{{ item.reviewPending ? tr('Chờ bác sĩ duyệt') : tr(item.imageKind || 'Vi thể') }}</span>
         <span v-if="item.icdo?.code && item.icdo.code !== 'Không áp dụng'">ICD-O {{ item.icdo.code }}</span>
       </div>
       <h3>{{ item.diagnosis }}</h3>

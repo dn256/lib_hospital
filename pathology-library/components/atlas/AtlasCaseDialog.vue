@@ -75,7 +75,7 @@ const step = (by: number) => {
         </div>
         <div class="media-caption">
           <span>
-            {{ current?.title || item.imageKind || tr('Hình ảnh giải phẫu bệnh') }}
+            {{ current?.title || tr(item.imageKind || 'Hình ảnh giải phẫu bệnh') }}
             <small v-if="current?.author || current?.license">
               {{ current.author }}<template v-if="current.author && current.license">, </template>
               <a v-if="current.licenseUrl" :href="current.licenseUrl" target="_blank" rel="noopener noreferrer">{{ current.license }}</a>
