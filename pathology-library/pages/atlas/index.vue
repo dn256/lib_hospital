@@ -10,6 +10,7 @@ import {
   pathologySearchScore,
 } from '~/utils/pathologySearch'
 import { withOtherWords } from '~/utils/vietnameseWording'
+import type { AtlasImage } from '~/composables/useIntegratedAtlasData'
 
 definePageMeta({
   layout: 'library',
@@ -23,14 +24,17 @@ const { isEditor } = usePermissions()
 const { tr } = useLibraryLanguage()
 const {
   loaded,
+  catalogsLoaded,
   loading,
   error,
   atlas,
+  images: atlasImages,
   whoCatalog,
   webPathologyCatalog,
   medicalVi,
   searchAssistant,
-  load: loadAtlasData,
+  loadCases: loadAtlasData,
+  loadCatalogs,
 } = useIntegratedAtlasData()
 const {
   backendAvailable,
@@ -180,8 +184,8 @@ const viewHeaders: Record<string, { title: string; highlight: string; descriptio
 const viewHeader = computed(() => viewHeaders[activeView.value]!)
 const atlasStats = computed(() => loaded.value ? [
   { value: allCases.value.length, label: tr('Hồ sơ Atlas') },
-  { value: whoEntries.value.length, label: tr('Mục WHO') },
-  { value: webEntries.value.length, label: tr('Bộ ảnh') },
+  { value: imageCount.value, label: tr('Ảnh vi thể') },
+  ...(catalogsLoaded.value ? [{ value: whoEntries.value.length, label: tr('Mục WHO') }] : []),
 ] : [])
 const activeChapter = computed(() => chapterFor(selectedOrgan.value))
 
@@ -230,22 +234,18 @@ const filteredCases = computed(() => {
 
 const visibleCases = computed(() => filteredCases.value.slice(0, caseLimit.value))
 
-const imageFor = (item: any) => {
-  if (!item || failedImages.value.has(item.id)) return ''
+/** Every image of a case: the one chosen by the library first, then the openly licensed ones. */
+const galleryFor = (item: any): AtlasImage[] => {
+  if (!item) return []
   const override = imageOverrides.value[item.id]
-  if (override?.image_url) return override.image_url
-  if (item.imageUrl) return item.imageUrl
-  if (item.imageVerified !== true || !item.file) return ''
-  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(item.file)}?width=1200`
+  const url = override?.image_url || item.imageUrl
+  const chosen: AtlasImage[] = url
+    ? [{ thumb: url, full: url, page: override?.source_url || item.sourceUrl || '', author: override?.source_label || item.source || '' }]
+    : []
+  return [...chosen, ...(atlasImages.value[item.id] || [])].filter(image => !failedImages.value.has(image.thumb))
 }
-
-const imageSourceFor = (item: any) => {
-  const override = imageOverrides.value[item?.id]
-  if (override?.source_url) return override.source_url
-  if (item?.sourceUrl) return item.sourceUrl
-  if (item?.file) return `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(String(item.file).replaceAll(' ', '_'))}`
-  return ''
-}
+const imageFor = (item: any) => galleryFor(item)[0]?.thumb || ''
+const imageCount = computed(() => Object.values(atlasImages.value).reduce((sum, list) => sum + list.length, 0))
 
 /** Inflammation and infection entries have no page in the WHO tumour classification. */
 const isTumourEntry = (item: any) => item?.classification?.edition !== 'Not applicable'
@@ -257,8 +257,8 @@ const whoUrlFor = (item: any) => item?.customWhoUrl
 const pathologyUrlFor = (item: any) => item?.customPathologyOutlinesUrl
   || currentPathologyOutlinesUrl(item?.id, atlas.value?.pathologyOutlinesLinks?.[item?.id] || chapterFor(item?.chapter).po)
 
-const markImageFailed = (id: string) => {
-  failedImages.value = new Set([...failedImages.value, id])
+const markImageFailed = (url: string) => {
+  failedImages.value = new Set([...failedImages.value, url])
 }
 
 const openCase = (item: any) => {
@@ -540,6 +540,14 @@ watch(() => route.query.view, (value) => {
   activeView.value = next
 }, { immediate: true })
 
+const needsCatalogs = computed(() => activeView.value === 'who' || activeView.value === 'images')
+const catalogError = ref(false)
+const showCatalogs = async () => {
+  catalogError.value = false
+  try { await loadCatalogs() } catch { catalogError.value = true }
+}
+watch(needsCatalogs, (needed) => { if (needed) showCatalogs() }, { immediate: true })
+
 const changeView = async (value: string) => {
   const { view: _view, q: _query, volume: _volume, entry: _entry, ...query } = route.query
   await router.replace({ query: value === 'atlas' ? query : { ...query, view: value } })
@@ -567,6 +575,8 @@ watch([imageQuery, imageOrgan], () => { imageLimit.value = 48 })
 onMounted(async () => {
   try {
     await Promise.all([loadAtlasData(), loadAtlasStorage()])
+    // The indexes come after the cases, so the images are not held back by them.
+    if (!needsCatalogs.value) window.setTimeout(() => { loadCatalogs().catch(console.error) }, 2500)
   } catch (mountError) {
     console.error(mountError)
   }
@@ -631,6 +641,7 @@ onMounted(async () => {
               :item="item"
               :chapter="chapterFor(item.chapter)"
               :image-url="imageFor(item)"
+              :image-count="galleryFor(item).length"
               :style="{ '--card-index': index % 12 }"
               @select="openCase"
               @image-error="markImageFailed"
@@ -656,12 +667,17 @@ onMounted(async () => {
         </div>
         <header class="results-heading"><h2>{{ tr('Gợi ý chẩn đoán phân biệt') }}</h2><span>{{ morphologyResults.length }} {{ tr('hồ sơ') }}</span></header>
         <div v-if="morphologyResults.length" class="case-grid">
-          <AtlasCaseCard v-for="result in morphologyResults" :key="result.item.id" :item="result.item" :chapter="chapterFor(result.item.chapter)" :image-url="imageFor(result.item)" @select="openCase" @image-error="markImageFailed" />
+          <AtlasCaseCard v-for="result in morphologyResults" :key="result.item.id" :item="result.item" :chapter="chapterFor(result.item.chapter)" :image-url="imageFor(result.item)" :image-count="galleryFor(result.item).length" @select="openCase" @image-error="markImageFailed" />
         </div>
         <div v-else class="empty-results"><v-icon size="38">mdi-shape-outline</v-icon><strong>{{ tr('Chọn cơ quan, hình thái hoặc nhập mô tả') }}</strong><span>{{ tr('Công cụ hỗ trợ tìm khi chưa nhớ chính xác tên chẩn đoán.') }}</span></div>
       </section>
 
-      <section v-show="activeView === 'who'" class="page-panel content-view">
+      <div v-if="needsCatalogs && !catalogsLoaded" class="page-panel state-panel" role="status">
+        <template v-if="catalogError"><strong>{{ tr('Không tải được mục lục.') }}</strong><v-btn color="primary" @click="showCatalogs">{{ tr('Tải lại') }}</v-btn></template>
+        <template v-else><v-progress-circular indeterminate color="primary" size="38" /><strong>{{ tr('Đang nạp mục lục…') }}</strong></template>
+      </div>
+
+      <section v-if="activeView === 'who' && catalogsLoaded" class="page-panel content-view">
         <div class="view-filter with-select">
           <v-text-field v-model="whoQuery" prepend-inner-icon="mdi-magnify" :label="tr('Tên bệnh hoặc từ viết tắt')" :placeholder="tr('Tiếng Việt hoặc tiếng Anh')" hide-details clearable />
           <v-select v-model="whoVolume" :items="[{ id: 'all', nameVi: tr('Tất cả quyển WHO') }, ...whoVolumes]" item-title="nameVi" :label="tr('Quyển WHO')" item-value="id" hide-details />
@@ -691,7 +707,7 @@ onMounted(async () => {
         <div v-if="visibleWhoEntries.length < whoFiltered.length" class="load-more"><v-btn variant="outlined" color="primary" @click="whoLimit += 48">{{ tr('Hiển thị thêm') }}</v-btn></div>
       </section>
 
-      <section v-show="activeView === 'images'" class="page-panel content-view">
+      <section v-if="activeView === 'images' && catalogsLoaded" class="page-panel content-view">
         <div class="view-filter with-select">
           <v-text-field v-model="imageQuery" prepend-inner-icon="mdi-magnify" :label="tr('Tên bệnh hoặc từ viết tắt')" :placeholder="tr('Tiếng Việt hoặc tiếng Anh')" hide-details clearable />
           <v-select v-model="imageOrgan" :items="[{ id: 'all', name: tr('Tất cả cơ quan') }, ...webOrgans.map((organ: any) => ({ id: organ.id || organ.organ || organ, name: translate(organ.nameEn || organ.name || organ.id || organ) }))]" item-title="name" item-value="id" :label="tr('Cơ quan')" hide-details />
@@ -723,8 +739,7 @@ onMounted(async () => {
       v-model="caseDialogOpen"
       :item="selectedCase"
       :chapter="selectedCase ? chapterFor(selectedCase.chapter) : null"
-      :image-url="imageFor(selectedCase)"
-      :image-source-url="imageSourceFor(selectedCase)"
+      :images="galleryFor(selectedCase)"
       :who-url="whoUrlFor(selectedCase)"
       :pathology-outlines-url="pathologyUrlFor(selectedCase)"
       :can-edit="isEditor"

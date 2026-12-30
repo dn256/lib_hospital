@@ -1,23 +1,45 @@
 <script setup lang="ts">
+import type { AtlasImage } from '~/composables/useIntegratedAtlasData'
+
 const { tr } = useLibraryLanguage()
 
-defineProps<{
+const props = defineProps<{
   modelValue: boolean
   item: any | null
   chapter: any | null
-  imageUrl: string
-  imageSourceUrl: string
+  images: AtlasImage[]
   whoUrl: string
   pathologyOutlinesUrl: string
   canEdit: boolean
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   manageImage: [item: any]
   deleteCustom: [item: any]
-  imageError: [id: string]
+  imageError: [url: string]
 }>()
+
+const position = ref(0)
+/** Large files come from the source site; the copy kept here is shown when one does not open. */
+const brokenLarge = ref<Set<string>>(new Set())
+watch(() => props.item?.id, () => { position.value = 0 })
+const current = computed(() => props.images[position.value] || props.images[0])
+const currentUrl = computed(() => {
+  const image = current.value
+  if (!image) return ''
+  return brokenLarge.value.has(image.full) ? image.thumb : image.full
+})
+const imageFailed = () => {
+  const image = current.value
+  if (!image) return
+  if (currentUrl.value !== image.thumb) brokenLarge.value = new Set([...brokenLarge.value, image.full])
+  else emit('imageError', image.thumb)
+}
+const step = (by: number) => {
+  const total = props.images.length
+  if (total > 1) position.value = (position.value + by + total) % total
+}
 </script>
 
 <template>
@@ -34,12 +56,13 @@ defineEmits<{
 
       <section class="dialog-media">
         <v-img
-          v-if="imageUrl"
-          :src="imageUrl"
-          :alt="`${item.diagnosis} / ${item.english}`"
-          contain
-          height="100%"
-          @error="$emit('imageError', item.id)"
+          v-if="current"
+          :key="current.thumb"
+          class="media-image"
+          :src="currentUrl"
+          :lazy-src="current.thumb"
+          :alt="current.title || `${item.diagnosis} / ${item.english}`"
+          @error="imageFailed"
         >
           <template #placeholder>
             <div class="media-loading"><v-progress-circular indeterminate color="accent" /></div>
@@ -51,23 +74,36 @@ defineEmits<{
           <span>{{ tr('Chỉ thêm ảnh khi có trang nguồn và chẩn đoán khớp chính xác.') }}</span>
         </div>
         <div class="media-caption">
-          <span>{{ item.imageKind || tr('Hình ảnh giải phẫu bệnh') }}</span>
-          <a v-if="imageSourceUrl" :href="imageSourceUrl" target="_blank" rel="noopener noreferrer">
+          <span>
+            {{ current?.title || tr(item.imageKind || 'Hình ảnh giải phẫu bệnh') }}
+            <small v-if="current?.author || current?.license">
+              {{ current.author }}<template v-if="current.author && current.license">, </template>
+              <a v-if="current.licenseUrl" :href="current.licenseUrl" target="_blank" rel="noopener noreferrer">{{ current.license }}</a>
+              <template v-else>{{ current.license }}</template>
+            </small>
+          </span>
+          <a v-if="current?.page" :href="current.page" target="_blank" rel="noopener noreferrer">
             {{ tr('Nguồn ảnh') }} <v-icon size="14">mdi-open-in-new</v-icon>
           </a>
+        </div>
+        <div v-if="images.length > 1" class="media-strip" role="group" :aria-label="tr('Các ảnh của hồ sơ')" @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
+          <button v-for="(image, index) in images" :key="image.thumb" type="button" :class="{ active: image === current }" :aria-pressed="image === current" :aria-label="`${tr('Ảnh')} ${index + 1}/${images.length}`" @click="position = index">
+            <img :src="image.thumb" alt="" loading="lazy">
+          </button>
         </div>
       </section>
 
       <section class="dialog-content">
         <div class="case-heading">
-          <p>{{ tr(chapter?.name || '') }} · {{ item.classification?.label || tr('Atlas giải phẫu bệnh') }}</p>
+          <p>{{ tr(chapter?.name || '') }} · {{ tr(item.classification?.label || 'Atlas giải phẫu bệnh') }}</p>
           <h1>{{ item.diagnosis }}</h1>
           <h2>{{ item.english }}</h2>
           <div class="heading-badges">
-            <span v-if="item.icdo?.code">ICD-O {{ item.icdo.code }}</span>
-            <span v-if="item.classification?.edition">{{ item.classification.edition }}</span>
+            <span v-if="item.icdo?.code">ICD-O {{ tr(item.icdo.code) }}</span>
+            <span v-if="item.classification?.edition && item.classification.edition !== 'Not applicable'">{{ item.classification.edition }}</span>
             <span v-if="item.custom">{{ tr('Hồ sơ tự thêm') }}</span>
           </div>
+          <p v-if="item.reviewPending" class="review-notice">{{ tr('Nội dung hồ sơ này do AI soạn, chưa có bác sĩ giải phẫu bệnh duyệt.') }}</p>
         </div>
 
         <div class="source-actions">
@@ -132,6 +168,23 @@ defineEmits<{
           </a>
         </article>
 
+        <article v-if="item.sources" class="reference-panel">
+          <h3>{{ tr('Nguồn đối chiếu') }}</h3>
+          <template v-if="item.sources.checked.length">
+            <p>{{ tr('Hồ sơ đã được so với các nguồn này. Nhiều bài báo chỉ đọc phần tóm tắt và có thể chỉ nêu một phần đặc điểm.') }}</p>
+            <ul>
+              <li v-for="source in item.sources.checked" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a> <span>{{ source.label }}</span></li>
+            </ul>
+          </template>
+          <p v-else>{{ tr('Chưa tìm được nguồn mở đủ chi tiết để đối chiếu hồ sơ này.') }}</p>
+          <template v-if="item.sources.reading.length">
+            <h4>{{ tr('Đọc thêm (chưa dùng để đối chiếu)') }}</h4>
+            <ul>
+              <li v-for="source in item.sources.reading" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a> <span>{{ source.label }}</span></li>
+            </ul>
+          </template>
+        </article>
+
         <p class="medical-disclaimer">
           {{ tr('Hồ sơ phục vụ học tập và đối chiếu. Kết luận chẩn đoán phải dựa trên toàn bộ bệnh phẩm, dữ liệu lâm sàng và tiêu chuẩn hiện hành.') }}
         </p>
@@ -174,7 +227,50 @@ defineEmits<{
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: #101c24;
+}
+
+.media-image,
+.media-placeholder {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.media-strip {
+  flex: none;
+  padding: 0 14px 14px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.media-strip button {
+  flex: 0 0 76px;
+  height: 58px;
+  padding: 0;
+  overflow: hidden;
+  background: #22333d;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.media-strip button.active {
+  border-color: #f0cb58;
+}
+
+.media-strip button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.media-strip img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
 }
 
 .media-loading,
@@ -200,10 +296,8 @@ defineEmits<{
 }
 
 .media-caption {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
+  flex: none;
+  margin: 14px;
   min-height: 46px;
   padding: 10px 13px;
   display: flex;
@@ -217,8 +311,22 @@ defineEmits<{
   font-size: 0.76rem;
 }
 
+.media-caption > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.media-caption small {
+  display: block;
+  color: #a9bcc6;
+}
+
 .media-caption a {
   color: #f0cb58;
+}
+
+.media-caption > a {
+  flex: none;
 }
 
 .dialog-content {
@@ -320,6 +428,7 @@ defineEmits<{
 
 .learning-section h3,
 .marker-panel h3,
+.reference-panel h3,
 .classification-panel h3 {
   margin: 0;
   color: #17364a;
@@ -404,6 +513,7 @@ defineEmits<{
 }
 
 .marker-panel,
+.reference-panel,
 .classification-panel {
   margin-top: 18px;
   padding: 16px;
@@ -452,6 +562,48 @@ defineEmits<{
   color: #586974;
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+.reference-panel p {
+  margin: 6px 0 0;
+  color: #586974;
+  font-size: 0.82rem;
+}
+
+.reference-panel h4 {
+  margin: 14px 0 0;
+  color: #17364a;
+  font: 700 0.85rem var(--font-body);
+}
+
+.reference-panel ul {
+  margin: 8px 0 0;
+  padding-left: 19px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.reference-panel li + li {
+  margin-top: 5px;
+}
+
+.reference-panel a {
+  color: #0a737b;
+}
+
+.reference-panel li span {
+  color: #586974;
+}
+
+.case-heading .review-notice {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  color: #684f18;
+  background: #fdf0c8;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .medical-disclaimer {
