@@ -34,6 +34,8 @@ export default defineNuxtConfig({
     '/cases/**': { ssr: false },
     '/admin/**': { ssr: false },
     '/reviewer/**': { ssr: false },
+    // A changed image gets a new name, so browsers can keep these files.
+    '/atlas-images/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
   },
 
   typescript: {

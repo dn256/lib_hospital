@@ -5,11 +5,12 @@ defineProps<{
   item: any
   chapter: any
   imageUrl: string
+  imageCount?: number
 }>()
 
 defineEmits<{
   select: [item: any]
-  imageError: [id: string]
+  imageError: [url: string]
 }>()
 </script>
 
@@ -23,7 +24,7 @@ defineEmits<{
         :alt="`${item.diagnosis} / ${item.english}`"
         cover
         height="100%"
-        @error="$emit('imageError', item.id)"
+        @error="$emit('imageError', imageUrl)"
       >
         <template #placeholder>
           <div class="image-loading"><v-progress-circular indeterminate color="accent" size="28" /></div>
@@ -37,11 +38,12 @@ defineEmits<{
         {{ tr(chapter?.name || item.chapter) }}
       </span>
       <span v-if="item.custom" class="custom-badge">{{ tr('Tự thêm') }}</span>
+      <span v-if="(imageCount || 0) > 1" class="image-count">{{ imageCount }} {{ tr('ảnh') }}</span>
     </div>
 
     <div class="card-body">
       <div class="card-meta">
-        <span>{{ item.imageKind || tr('Vi thể') }}</span>
+        <span>{{ item.reviewPending ? tr('Chờ bác sĩ duyệt') : item.imageKind || tr('Vi thể') }}</span>
         <span v-if="item.icdo?.code && item.icdo.code !== 'Không áp dụng'">ICD-O {{ item.icdo.code }}</span>
       </div>
       <h3>{{ item.diagnosis }}</h3>
@@ -132,6 +134,18 @@ defineEmits<{
 
 .organ-badge {
   left: 12px;
+}
+
+.image-count {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  color: #fff;
+  background: rgba(10, 25, 34, 0.78);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .custom-badge {

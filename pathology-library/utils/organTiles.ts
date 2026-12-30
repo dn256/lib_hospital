@@ -17,6 +17,7 @@ const styles: [string, string, string[]][] = [
   ['mdi-butterfly-outline', '#7f8c2d', ['thyroid', 'endocrine', 'Tuyến giáp', 'Thượng thận', 'Thần kinh nội tiết']],
   ['mdi-blood-bag', '#a93226', ['heme', 'hematolymphoid', 'Huyết học']],
   ['mdi-bacteria-outline', '#e74c3c', ['inflammation']],
+  ['mdi-heart-pulse', '#b4434b', ['cardio']],
 ]
 const byOrgan = new Map(styles.flatMap(([icon, color, ids]) => ids.map(id => [id, { icon, color }] as const)))
 

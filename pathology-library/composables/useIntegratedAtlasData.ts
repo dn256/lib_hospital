@@ -1,17 +1,34 @@
-const DATA_SCRIPTS = [
+const CASE_SCRIPTS = [
   '/atlas-data/integrated-atlas.js',
   '/atlas-data/medical-vi.js',
   '/atlas-data/search-assistant.js',
+]
+const CATALOG_SCRIPTS = [
   '/atlas-data/who-catalog.js',
   '/atlas-data/webpathology-catalog.js',
 ]
+/** Openly licensed images for every case, and the cases added in this project. */
+const EXTENSION_URL = '/atlas-data/atlas-extension.json'
 
-let pendingLoad: Promise<void> | undefined
+export interface AtlasImage {
+  thumb: string
+  full: string
+  page: string
+  title?: string
+  author?: string
+  license?: string
+  licenseUrl?: string
+}
+
+let pendingCases: Promise<void> | undefined
+let pendingCatalogs: Promise<void> | undefined
 
 export const useIntegratedAtlasData = () => {
   const loaded = useState('integrated-atlas-loaded', () => false)
   const loading = useState('integrated-atlas-loading', () => false)
+  const catalogsLoaded = useState('integrated-atlas-catalogs-loaded', () => false)
   const error = useState<string | null>('integrated-atlas-error', () => null)
+  const images = useState<Record<string, AtlasImage[]>>('integrated-atlas-images', () => ({}))
   const atlas = useState<any>('integrated-atlas-data', () => null)
   const whoCatalog = useState<any>('integrated-who-catalog', () => null)
   const webPathologyCatalog = useState<any>('integrated-webpathology-catalog', () => null)
@@ -42,15 +59,23 @@ export const useIntegratedAtlasData = () => {
     document.head.appendChild(script)
   })
 
-  const loadData = async () => {
+  const fetchCases = async () => {
     loading.value = true
     error.value = null
     try {
-      await Promise.all(DATA_SCRIPTS.map(loadScript))
+      // The Atlas still opens with its original cases if the extension cannot be read.
+      const [extension] = await Promise.all([
+        $fetch<any>(EXTENSION_URL).catch(() => null),
+        ...CASE_SCRIPTS.map(loadScript),
+      ])
       const globalWindow = window as any
-      atlas.value = globalWindow.INTEGRATED_ATLAS_DATA
-      whoCatalog.value = globalWindow.WHO_ATLAS_CATALOG
-      webPathologyCatalog.value = globalWindow.WEBPATHOLOGY_CATALOG
+      const original = globalWindow.INTEGRATED_ATLAS_DATA
+      images.value = extension?.images || {}
+      atlas.value = original && {
+        ...original,
+        chapters: [...(original.chapters || []), ...(extension?.chapters || [])],
+        cases: [...(original.cases || []), ...(extension?.cases || [])],
+      }
       medicalVi.value = globalWindow.MEDICAL_VI
       searchAssistant.value = globalWindow.ATLAS_SEARCH_ASSISTANT
       if (!atlas.value?.cases?.length) throw new Error('Kho dữ liệu Atlas rỗng hoặc không hợp lệ.')
@@ -63,21 +88,40 @@ export const useIntegratedAtlasData = () => {
     }
   }
 
-  const load = async () => {
+  /** The cases and what is needed to search them. */
+  const loadCases = async () => {
     if (!import.meta.client || loaded.value) return
-    pendingLoad ??= loadData().finally(() => { pendingLoad = undefined })
-    return pendingLoad
+    pendingCases ??= fetchCases().finally(() => { pendingCases = undefined })
+    return pendingCases
   }
+
+  /** The WHO and WebPathology indexes: much larger, and only needed by their own views. */
+  const loadCatalogs = async () => {
+    if (!import.meta.client || catalogsLoaded.value) return
+    pendingCatalogs ??= Promise.all(CATALOG_SCRIPTS.map(loadScript)).then(() => {
+      const globalWindow = window as any
+      whoCatalog.value = markRaw(globalWindow.WHO_ATLAS_CATALOG)
+      webPathologyCatalog.value = markRaw(globalWindow.WEBPATHOLOGY_CATALOG)
+      catalogsLoaded.value = true
+    }).finally(() => { pendingCatalogs = undefined })
+    return pendingCatalogs
+  }
+
+  const load = async () => { await Promise.all([loadCases(), loadCatalogs()]) }
 
   return {
     loaded,
+    catalogsLoaded,
     loading,
     error,
     atlas,
+    images,
     whoCatalog,
     webPathologyCatalog,
     medicalVi,
     searchAssistant,
+    loadCases,
+    loadCatalogs,
     load,
   }
 }
