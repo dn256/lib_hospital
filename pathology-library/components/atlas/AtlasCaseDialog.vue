@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AtlasImage } from '~/composables/useIntegratedAtlasData'
+import type { AtlasImage, AtlasWhoLink } from '~/composables/useIntegratedAtlasData'
 
 const { tr } = useLibraryLanguage()
 
@@ -8,7 +8,9 @@ const props = defineProps<{
   item: any | null
   chapter: any | null
   images: AtlasImage[]
+  siteName?: string
   whoUrl: string
+  whoEntry?: (AtlasWhoLink & { sectionVi: string }) | null
   pathologyOutlinesUrl: string
   canEdit: boolean
 }>()
@@ -95,7 +97,7 @@ const step = (by: number) => {
 
       <section class="dialog-content">
         <div class="case-heading">
-          <p>{{ tr(chapter?.name || '') }} · {{ tr(item.classification?.label || 'Atlas giải phẫu bệnh') }}</p>
+          <p>{{ tr(chapter?.name || '') }}<template v-if="siteName"> · {{ tr(siteName) }}</template></p>
           <h1>{{ item.diagnosis }}</h1>
           <h2>{{ item.english }}</h2>
           <div class="heading-badges">
@@ -161,6 +163,18 @@ const step = (by: number) => {
           <div><span v-for="marker in item.markers || []" :key="marker">{{ marker }}</span></div>
         </article>
 
+        <article v-if="whoEntry" class="who-panel">
+          <h3>{{ tr('Vị trí trong phân loại WHO') }}</h3>
+          <dl>
+            <div><dt>{{ tr('Quyển') }}</dt><dd>{{ tr(whoEntry.volumeVi || '') }} ({{ tr(whoEntry.edition.startsWith('5th') ? 'ấn bản 5' : 'ấn bản 6') }})</dd></div>
+            <div><dt>{{ tr('Phần') }}</dt><dd>{{ whoEntry.sectionVi }}<small v-if="whoEntry.sectionVi !== whoEntry.sectionEn">{{ whoEntry.sectionEn }}</small></dd></div>
+            <div>
+              <dt>{{ whoEntry.relation === 'exact' ? tr('Mục') : tr('Thuộc mục') }}</dt>
+              <dd><a :href="whoEntry.url" target="_blank" rel="noopener noreferrer">{{ whoEntry.entityEn }} <v-icon size="14">mdi-open-in-new</v-icon></a></dd>
+            </div>
+          </dl>
+        </article>
+
         <article v-if="item.systems?.length" class="classification-panel">
           <h3>{{ tr('Hệ thống phân loại liên quan') }}</h3>
           <a v-for="system in item.systems" :key="system.label" :href="system.url" target="_blank" rel="noopener noreferrer">
@@ -171,7 +185,7 @@ const step = (by: number) => {
         <article v-if="item.sources" class="reference-panel">
           <h3>{{ tr('Nguồn đối chiếu') }}</h3>
           <template v-if="item.sources.checked.length">
-            <p>{{ tr('Hồ sơ đã được so với các nguồn này. Nhiều bài báo chỉ đọc phần tóm tắt và có thể chỉ nêu một phần đặc điểm.') }}</p>
+            <p>{{ tr('Hồ sơ đã được so với các nguồn này. Một số bài báo chỉ đọc phần tóm tắt. Có bài là ca lâm sàng và chỉ nêu một phần đặc điểm.') }}</p>
             <ul>
               <li v-for="source in item.sources.checked" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.title }}</a> <span>{{ source.label }}</span></li>
             </ul>
@@ -562,6 +576,54 @@ const step = (by: number) => {
   color: #586974;
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+.who-panel {
+  margin-top: 18px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #d9e2e6;
+  border-radius: 5px;
+}
+
+.who-panel h3 {
+  margin: 0;
+  color: #17364a;
+  font: 700 0.98rem var(--font-body);
+}
+
+.who-panel dl {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.who-panel dl > div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+}
+
+.who-panel dt,
+.who-panel small {
+  color: #586974;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.who-panel dd {
+  margin: 0;
+  color: #17364a;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.who-panel small {
+  display: block;
+}
+
+.who-panel a {
+  color: #0b6a8f;
 }
 
 .reference-panel p {

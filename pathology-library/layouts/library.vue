@@ -12,12 +12,13 @@ const isLibrary = computed(() => route.path === '/library' || route.path.startsW
 
 const { english, tr, changeLanguage } = useLibraryLanguage()
 
-// Four sources. The WHO index and the image galleries are tabs of the Atlas.
+// Five sources. The WHO index and the image galleries are tabs of the Atlas.
 const navItems = [
   { title: 'Ca bệnh', icon: 'mdi-bookshelf', to: '/library' },
   { title: 'Atlas', icon: 'mdi-microscope', to: '/atlas' },
   { title: 'Hóa mô miễn dịch', icon: 'mdi-test-tube', to: '/hmmd' },
   { title: 'Mã ICD-O', icon: 'mdi-code-tags', to: '/icdo' },
+  { title: 'Tài liệu', icon: 'mdi-file-document-multiple-outline', to: '/documents' },
 ]
 const atlasItems = [
   { title: 'Tìm theo hình thái', to: '/atlas?view=morphology' },

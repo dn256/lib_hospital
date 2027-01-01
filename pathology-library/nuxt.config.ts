@@ -31,6 +31,7 @@ export default defineNuxtConfig({
     '/atlas': { ssr: false },
     '/hmmd': { ssr: false },
     '/icdo': { ssr: false },
+    '/documents': { ssr: false },
     '/cases/**': { ssr: false },
     '/admin/**': { ssr: false },
     '/reviewer/**': { ssr: false },

@@ -10,6 +10,19 @@ const CATALOG_SCRIPTS = [
 /** Openly licensed images for every case, and the cases added in this project. */
 const EXTENSION_URL = '/atlas-data/atlas-extension.json'
 
+/** The entry of the WHO Classification of Tumours that a case belongs to. */
+export interface AtlasWhoLink {
+  bookId: number
+  chapterId: number
+  url: string
+  edition: string
+  volumeVi?: string
+  sectionEn?: string
+  entityEn: string
+  /** 'broader' when WHO describes the case inside a wider entry. */
+  relation: 'exact' | 'broader'
+}
+
 export interface AtlasImage {
   thumb: string
   full: string
@@ -80,6 +93,9 @@ export const useIntegratedAtlasData = () => {
           ...(original.cases || []).map((item: any) => ({ ...item, ...patches[item.id] })),
           ...(extension?.cases || []),
         ],
+        // Sites within each organ, and the WHO entry of each tumour.
+        sites: extension?.sites || {},
+        whoLinks: { ...original.whoLinks, ...extension?.whoLinks },
       }
       medicalVi.value = globalWindow.MEDICAL_VI
       searchAssistant.value = globalWindow.ATLAS_SEARCH_ASSISTANT
