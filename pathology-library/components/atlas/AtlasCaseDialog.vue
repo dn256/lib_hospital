@@ -105,7 +105,7 @@ const step = (by: number) => {
             <span v-if="item.classification?.edition && item.classification.edition !== 'Not applicable'">{{ item.classification.edition }}</span>
             <span v-if="item.custom">{{ tr('Hồ sơ tự thêm') }}</span>
           </div>
-          <p v-if="item.reviewPending" class="review-notice">{{ tr('Nội dung hồ sơ này do AI soạn, chưa có bác sĩ giải phẫu bệnh duyệt.') }}</p>
+          <p v-if="item.reviewPending" class="review-notice">{{ tr('AI soạn từ các nguồn dưới đây, hãy đối chiếu khi dùng.') }}</p>
         </div>
 
         <div class="source-actions">
@@ -658,13 +658,10 @@ const step = (by: number) => {
 }
 
 .case-heading .review-notice {
-  margin: 14px 0 0;
-  padding: 10px 12px;
-  color: #684f18;
-  background: #fdf0c8;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
+  margin: 12px 0 0;
+  color: #586974;
+  font-size: 0.8125rem;
+  font-weight: 400;
   line-height: 1.5;
 }
 
