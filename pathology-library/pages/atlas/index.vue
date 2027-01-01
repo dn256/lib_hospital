@@ -10,6 +10,7 @@ import {
   pathologySearchScore,
 } from '~/utils/pathologySearch'
 import { withOtherWords } from '~/utils/vietnameseWording'
+import { whoSectionVi } from '~/utils/whoSections'
 import type { AtlasImage } from '~/composables/useIntegratedAtlasData'
 
 definePageMeta({
@@ -21,7 +22,7 @@ const route = useRoute()
 const router = useRouter()
 const embedded = computed(() => route.query.embed === '1')
 const { isEditor } = usePermissions()
-const { tr } = useLibraryLanguage()
+const { tr, english } = useLibraryLanguage()
 const {
   loaded,
   catalogsLoaded,
@@ -52,6 +53,7 @@ const allowedViews = ['atlas', 'morphology', 'who', 'images']
 const activeView = ref('atlas')
 const query = ref('')
 const selectedOrgan = ref('all')
+const selectedSite = ref('all')
 const selectedPattern = ref('all')
 const caseLimit = ref(36)
 const selectedCase = ref<any | null>(null)
@@ -64,6 +66,8 @@ const selectedClueIds = ref<string[]>([])
 
 const whoQuery = ref('')
 const whoVolume = ref('all')
+const whoSection = ref('all')
+const whoAtlasFilter = ref<'all' | 'with' | 'without'>('all')
 const whoLimit = ref(48)
 const imageQuery = ref('')
 const imageOrgan = ref('all')
@@ -170,6 +174,15 @@ const chapterTiles = computed(() => chapters.value.map((chapter) => ({
   ...organTileStyle(chapter.id),
   count: `${chapterCount(chapter.id)} ${tr('hồ sơ')}`,
 })))
+/** Sites or groups within the chosen organ that have entries. */
+const organSites = computed(() => {
+  const inOrgan = allCases.value.filter((item) => item.chapter === selectedOrgan.value)
+  return ((atlas.value?.sites?.[selectedOrgan.value] || []) as [string, string][])
+    .map(([id, name]) => ({ id, name, count: inOrgan.filter((item) => item.site === id).length }))
+    .filter((site) => site.count > 0)
+})
+const siteNameFor = (item: any) => (atlas.value?.sites?.[item?.chapter] || []).find((site: [string, string]) => site[0] === item?.site)?.[1] || ''
+watch(selectedOrgan, () => { selectedSite.value = 'all' })
 const chooseOrgan = async (id: string | number) => {
   selectedOrgan.value = String(id)
   await nextTick()
@@ -194,6 +207,8 @@ const caseSearchText = (item: any) => withOtherWords([
   item.diagnosis,
   item.english,
   chapterFor(item.chapter).name,
+  siteNameFor(item),
+  atlas.value?.whoLinks?.[item.id]?.entityEn,
   ...(item.micro || []),
   ...(item.learningEn?.micro || []),
   item.memory,
@@ -224,6 +239,7 @@ const filteredCases = computed(() => {
   const rawQuery = query.value
   const matches = allCases.value.filter((item) => {
     if (selectedOrgan.value !== 'all' && item.chapter !== selectedOrgan.value) return false
+    if (selectedSite.value !== 'all' && item.site !== selectedSite.value) return false
     if (selectedPattern.value !== 'all' && !(item.pattern || []).includes(selectedPattern.value)) return false
     return !rawQuery || caseSearchScore(item, rawQuery) >= 0
   })
@@ -317,6 +333,7 @@ const translate = (value: string) => {
   if (!value) return ''
   if (translationCache.has(value)) return translationCache.get(value) as string
   const translated = translationCorrections[value.toLowerCase().trim()]
+    || whoSectionVi(value)
     || medicalVi.value?.translateDetailed?.(value)?.text
     || value
   translationCache.set(value, translated)
@@ -335,12 +352,37 @@ const searchTranslation = (value: string) => {
   }
   return wording
 }
+/** The WHO entry of a case, with the volume and section it is listed under. */
+const whoEntryFor = (item: any) => {
+  const link = atlas.value?.whoLinks?.[item?.id]
+  return link?.sectionEn ? { ...link, sectionVi: english.value ? link.sectionEn : translate(link.sectionEn) } : null
+}
 const isTranslated = (value: string) => translate(value).toLowerCase() !== String(value || '').toLowerCase()
 
 const whoVolumes = computed<any[]>(() => whoCatalog.value?.volumes || [])
 const whoEntries = computed<any[]>(() => whoCatalog.value?.entries || [])
+/** Atlas entries of each WHO entry. The sixth-edition indexes are matched by name. */
+const atlasByWho = computed(() => {
+  const linked = new Map<string, any[]>()
+  const add = (key: string, item: any) => linked.set(key, [...(linked.get(key) || []), item])
+  for (const item of allCases.value) {
+    const link = atlas.value?.whoLinks?.[item.id]
+    if (!link) continue
+    add(`${link.bookId}/${link.chapterId}`, item)
+    add(`${link.bookId}|${normalize(link.entityEn)}`, item)
+  }
+  return linked
+})
+const EARLIER_EDITION: Record<number, number> = { 72: 31, 84: 32 }
+const atlasForWho = (entry: any): any[] => atlasByWho.value.get(`${entry.bookId}/${entry.chapterId}`)
+  || atlasByWho.value.get(`${EARLIER_EDITION[entry.bookId]}|${normalize(entry.nameEn)}`)
+  || []
+const whoSections = computed(() => whoVolume.value === 'all' ? [] : [...new Set<string>(whoEntries.value
+  .filter((entry) => entry.volumeId === whoVolume.value && entry.entryType === 'diagnosis')
+  .map((entry) => entry.sectionEn))])
+watch(whoVolume, () => { whoSection.value = 'all' })
 const whoAliasExpansions = computed(() => pathologyAliasExpansions(whoQuery.value))
-const whoFiltered = computed(() => {
+const whoMatches = computed(() => {
   const fieldsFor = (entry: any) => [
     entry.nameEn,
     translate(entry.nameEn),
@@ -356,6 +398,7 @@ const whoFiltered = computed(() => {
   return whoEntries.value
     .filter((entry) => {
       if (whoVolume.value !== 'all' && entry.volumeId !== whoVolume.value) return false
+      if (whoSection.value !== 'all' && entry.sectionEn !== whoSection.value) return false
       if (!whoQuery.value) return entry.entryType === 'diagnosis'
       return matchesPathologySearch(fieldsFor(entry), whoQuery.value)
     })
@@ -363,6 +406,10 @@ const whoFiltered = computed(() => {
       ? pathologySearchScore(fieldsFor(b), whoQuery.value) - pathologySearchScore(fieldsFor(a), whoQuery.value)
       : 0)
 })
+const whoCovered = computed(() => whoMatches.value.filter((entry) => atlasForWho(entry).length))
+const whoFiltered = computed(() => whoAtlasFilter.value === 'all'
+  ? whoMatches.value
+  : whoAtlasFilter.value === 'with' ? whoCovered.value : whoMatches.value.filter((entry) => !atlasForWho(entry).length))
 const visibleWhoEntries = computed(() => whoFiltered.value.slice(0, whoLimit.value))
 const volumeFor = (id: string) => whoVolumes.value.find((volume) => volume.id === id)
 
@@ -568,8 +615,8 @@ watch(() => [route.query.entry, loaded.value] as const, ([entry, ready]) => {
   if (item) openCase(item)
 }, { immediate: true })
 
-watch([query, selectedOrgan, selectedPattern], () => { caseLimit.value = 36 })
-watch([whoQuery, whoVolume], () => { whoLimit.value = 48 })
+watch([query, selectedOrgan, selectedSite, selectedPattern], () => { caseLimit.value = 36 })
+watch([whoQuery, whoVolume, whoSection, whoAtlasFilter], () => { whoLimit.value = 48 })
 watch([imageQuery, imageOrgan], () => { imageLimit.value = 48 })
 
 onMounted(async () => {
@@ -619,6 +666,15 @@ onMounted(async () => {
           <OrganTiles :items="chapterTiles" :active="selectedOrgan" :label="tr('Cơ quan')" compact @select="chooseOrgan" />
         </div>
         <div id="atlas-results" class="page-panel content-view">
+        <div v-if="organSites.length" class="filter-row" role="group" :aria-label="tr('Vị trí, nhóm')">
+          <span class="filter-name">{{ tr('Vị trí, nhóm') }}</span>
+          <div class="pattern-filter">
+            <button type="button" :class="{ active: selectedSite === 'all' }" :aria-pressed="selectedSite === 'all'" @click="selectedSite = 'all'">{{ tr('Tất cả') }}</button>
+            <button v-for="site in organSites" :key="site.id" type="button" :class="{ active: selectedSite === site.id }" :aria-pressed="selectedSite === site.id" @click="selectedSite = site.id">
+              {{ tr(site.name) }} <span class="filter-count">{{ site.count }}</span>
+            </button>
+          </div>
+        </div>
         <div class="filter-row" role="group" :aria-label="tr('Hình thái')">
           <span class="filter-name">{{ tr('Hình thái') }}</span>
           <div class="pattern-filter">
@@ -681,6 +737,15 @@ onMounted(async () => {
         <div class="view-filter with-select">
           <v-text-field v-model="whoQuery" prepend-inner-icon="mdi-magnify" :label="tr('Tên bệnh hoặc từ viết tắt')" :placeholder="tr('Tiếng Việt hoặc tiếng Anh')" hide-details clearable />
           <v-select v-model="whoVolume" :items="[{ id: 'all', nameVi: tr('Tất cả quyển WHO') }, ...whoVolumes]" item-title="nameVi" :label="tr('Quyển WHO')" item-value="id" hide-details />
+          <v-select v-if="whoSections.length > 1" v-model="whoSection" class="who-section" :items="[{ id: 'all', name: tr('Tất cả các phần') }, ...whoSections.map(section => ({ id: section, name: translate(section) }))]" item-title="name" item-value="id" :label="tr('Phần trong quyển')" hide-details />
+        </div>
+        <div class="filter-row who-atlas" role="group" :aria-label="tr('Hồ sơ Atlas')">
+          <span class="filter-name">{{ tr('Hồ sơ Atlas') }}</span>
+          <div class="pattern-filter">
+            <button type="button" :class="{ active: whoAtlasFilter === 'all' }" :aria-pressed="whoAtlasFilter === 'all'" @click="whoAtlasFilter = 'all'">{{ tr('Tất cả') }} <span class="filter-count">{{ whoMatches.length.toLocaleString('vi-VN') }}</span></button>
+            <button type="button" :class="{ active: whoAtlasFilter === 'with' }" :aria-pressed="whoAtlasFilter === 'with'" @click="whoAtlasFilter = 'with'">{{ tr('Đã có hồ sơ') }} <span class="filter-count">{{ whoCovered.length.toLocaleString('vi-VN') }}</span></button>
+            <button type="button" :class="{ active: whoAtlasFilter === 'without' }" :aria-pressed="whoAtlasFilter === 'without'" @click="whoAtlasFilter = 'without'">{{ tr('Chưa có hồ sơ') }} <span class="filter-count">{{ (whoMatches.length - whoCovered.length).toLocaleString('vi-VN') }}</span></button>
+          </div>
         </div>
         <p v-if="whoVolume === 'all' || whoVolume === 'book-72'" class="who-source-note">
           {{ tr('IARC đã xuất bản sách U hệ tiêu hóa ấn bản 6. Các mục GI6 dưới đây dùng chỉ mục thu thập từ bản trực tuyến beta.') }}
@@ -700,6 +765,14 @@ onMounted(async () => {
             </div>
             <h3>{{ translate(entry.nameEn) }}</h3><p v-if="isTranslated(entry.nameEn)" class="source-english">{{ entry.nameEn }}</p>
             <p>{{ translate(entry.sectionEn) }}</p>
+            <ul v-if="atlasForWho(entry).length" class="who-cases" :aria-label="tr('Hồ sơ Atlas')">
+              <li v-for="item in atlasForWho(entry)" :key="item.id">
+                <button type="button" @click="openCase(item)">
+                  <img v-if="imageFor(item)" :src="imageFor(item)" alt="" loading="lazy" @error="markImageFailed(imageFor(item))">
+                  <span>{{ item.diagnosis }}</span>
+                </button>
+              </li>
+            </ul>
             <a :href="entry.url" target="_blank" rel="noopener noreferrer">{{ tr('Mở đúng mục WHO') }} <v-icon size="15">mdi-open-in-new</v-icon></a>
           </article>
         </div>
@@ -740,7 +813,9 @@ onMounted(async () => {
       :item="selectedCase"
       :chapter="selectedCase ? chapterFor(selectedCase.chapter) : null"
       :images="galleryFor(selectedCase)"
+      :site-name="siteNameFor(selectedCase)"
       :who-url="whoUrlFor(selectedCase)"
+      :who-entry="whoEntryFor(selectedCase)"
       :pathology-outlines-url="pathologyUrlFor(selectedCase)"
       :can-edit="isEditor"
       @manage-image="openImageManager"
@@ -827,6 +902,14 @@ small { font-size: .8rem; }
 .pattern-filter button:hover, .clue-groups button:hover { border-color: #17455c; }
 .pattern-filter button.active, .clue-groups button.active { color: #fff; background: #17455c; border-color: #17455c; }
 
+.filter-count { opacity: .72; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.filter-row + .filter-row { padding-top: 0; }
+.view-filter .who-section { grid-column: 1 / -1; }
+.filter-row.who-atlas { padding-top: 0; grid-template-columns: 104px minmax(0, 1fr); }
+.who-cases { order: 2; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; list-style: none; }
+.who-cases button { width: 100%; padding: 4px 10px 4px 4px; display: flex; align-items: center; gap: 10px; color: var(--ink); background: #f1f6f7; border: 1px solid transparent; border-radius: 5px; font: 500 .9rem/1.35 var(--font-body); text-align: left; cursor: pointer; }
+.who-cases button:hover { border-color: #17455c; }
+.who-cases img { flex: none; width: 48px; height: 36px; object-fit: cover; border-radius: 3px; }
 .results-heading { margin: 14px 0 16px; padding-top: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; border-top: 1px solid var(--line); }
 .results-heading h2 { margin: 0; font-size: 1.5rem; }
 .results-heading span { color: var(--ink-muted); font-size: .95rem; }
@@ -857,7 +940,7 @@ small { font-size: .8rem; }
   .morphology-form, .clue-groups { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .filter-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .filter-row, .filter-row.who-atlas { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .pattern-filter { margin-inline: calc(-1 * var(--page-gutter)); padding: 2px var(--page-gutter) 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .pattern-filter button { flex: none; }
   .case-grid, .custom-form-grid, .view-filter.with-select { grid-template-columns: 1fr; }
