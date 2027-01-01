@@ -81,6 +81,8 @@ watch(activeTab, async (tab) => {
         console.error('Error loading the ICD-O table:', e)
     }
 })
+// A five-character code is ICD-O-4. The name may keep its older code: the website shows the code column.
+const isDetailedCode = (code: string) => /^\d{4}[0-9A-Z]\//.test(code)
 const unknownCode = (code: string) => !!code && !!codeTerms.value && icdoTermOf(codeTerms.value, code) === undefined
 
 // What a person should look at in the code of a diagnosis.
@@ -89,8 +91,8 @@ const codeView = (item: any) => {
     const inName = diagnosisParts(item.name).icdo
     const notes: string[] = []
     if (item.icdo_code?.trim() && !code) notes.push(`Không đọc được mã "${item.icdo_code.trim()}"`)
-    if (!code && inName) notes.push(`Mã ${inName} chỉ có trong tên`)
-    if (code && inName && code !== inName) notes.push(`Trong tên ghi ${inName}`)
+    if (!code && inName && !unknownCode(inName)) notes.push(`Mã ${inName} chỉ có trong tên`)
+    if (code && !isDetailedCode(code) && inName && code !== inName) notes.push(`Trong tên ghi ${inName}`)
     if (unknownCode(code)) notes.push('Không có trong bảng ICD-O')
     return { code, inName, notes }
 }
@@ -180,7 +182,11 @@ const openEditDialog = (item: any) => {
 const typedCode = computed(() => cleanIcdoCode(form.value.icdo_code))
 const codeError = computed(() => activeTab.value === 'diagnoses' && !!form.value.icdo_code?.trim() && !typedCode.value
     ? 'Chưa đúng dạng. Mã gồm 4 hoặc 5 ký tự, dấu / và 1 số, ví dụ 8010/3.' : '')
-const codeInTypedName = computed(() => diagnosisParts(form.value.name).icdo)
+// Offered only when it is a real code and would not replace an ICD-O-4 code by an older one.
+const codeInTypedName = computed(() => {
+    const inName = diagnosisParts(form.value.name).icdo
+    return unknownCode(inName) || isDetailedCode(typedCode.value) ? '' : inName
+})
 const codeHint = computed(() => {
     if (!typedCode.value) return ''
     if (unknownCode(typedCode.value)) return 'Không có trong bảng ICD-O, hãy kiểm tra lại.'

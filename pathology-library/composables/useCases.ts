@@ -1,6 +1,9 @@
 import { useSupabaseClient } from "./useSupabaseClient"
 import { searchSpellings } from "~/utils/pathologySearch"
 
+// An ICD-O code typed as a keyword, whole or without its last part: 82112/3, 8211/3, 82112.
+const TYPED_CODE = /^(?:ICD-?O(?:-\d)?\s*:?\s*)?([89]\d{3}[0-9A-Z]?)\s*(?:\/\s*(\d))?\.?$/i
+
 type SearchParams = {
     keyword?: string
     organIds?: number[]
@@ -39,15 +42,32 @@ export const useCases = () => {
         return data
     }
 
+    // The search index only holds the code written in the name, so look the code column up as well.
+    const diagnosesWithCode = async (keyword: string) => {
+        const [, stem, behaviour] = keyword.trim().match(TYPED_CODE) ?? []
+        if (!stem) return []
+        const { data, error } = await supabase.from('diagnoses').select('id')
+            .ilike('icdo_code', `%${stem}%${behaviour ? `/%${behaviour}%` : ''}`)
+        if (error) throw error
+        return (data ?? []).map((row: any) => row.id as number)
+    }
+
     const search = async (p: SearchParams) => {
         const limit = p.limit ?? 50
         const offset = p.offset ?? 0
         const spellings = searchSpellings(p.keyword ?? '')
-        if (spellings.length === 1) return searchKeyword(p, spellings[0]!, limit, offset)
+        const withCode = (await diagnosesWithCode(p.keyword ?? ''))
+            .filter((id: number) => !p.diagnosisIds || p.diagnosisIds.includes(id))
+        if (spellings.length === 1 && !withCode.length) return searchKeyword(p, spellings[0]!, limit, offset)
 
         // Read each spelling from the start, then merge in the database's own order
         // (rank, then newest) so that every page follows on from the one before.
         const pages = await Promise.all(spellings.map(keyword => searchKeyword(p, keyword, offset + limit, 0)))
+        if (withCode.length) {
+            const coded = await searchKeyword({ ...p, diagnosisIds: withCode }, '', offset + limit, 0)
+            // Cases with this very code come first.
+            pages.unshift((coded ?? []).map((row: any) => ({ ...row, rank: Number.MAX_VALUE })))
+        }
         const rows = new Map<string, any>()
         for (const row of pages.flatMap(page => page ?? [])) {
             const known = rows.get(row.version_id)
@@ -60,7 +80,7 @@ export const useCases = () => {
 
     const latestPublished = async (limit: number) => {
         const { data, error } = await supabase.from('case_versions')
-            .select('id, updated_at, organ:organs(name), diagnosis:diagnoses(name)')
+            .select('id, updated_at, organ:organs(name), diagnosis:diagnoses(name, icdo_code)')
             .eq('status', 'published')
             .order('updated_at', { ascending: false })
             .limit(limit)
