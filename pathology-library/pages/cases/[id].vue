@@ -6,7 +6,7 @@ import { useCatalogs } from "~/composables/useCatalogs";
 import { useCases } from "~/composables/useCases";
 import { useVietnameseFilter } from "~/composables/useVietnameseFilter";
 import { usePermissions } from "~/composables/usePermissions";
-import { diagnosisParts, diagnosisSearchTerm } from "~/utils/diagnosisTitle";
+import { diagnosisParts, diagnosisSearchTerm, diagnosisText } from "~/utils/diagnosisTitle";
 
 definePageMeta({ layout: "library", middleware: "auth" });
 
@@ -114,11 +114,17 @@ const diagnosisName = computed(() => {
   );
 });
 
-// Shown in parts, but the stored text stays as it is and is quoted whole below.
-const title = computed(() => diagnosisParts(diagnosisName.value));
+// The code column decides the code. Until it is loaded, the code in the name is used.
+const storedCode = computed(() => {
+  const { diagnosis, diagnosis_id: diagnosisId } = caseDetail.value ?? {};
+  return (diagnosis ?? diagnoses.value?.find((d: any) => d.id === diagnosisId))?.icdo_code;
+});
+// Shown in parts, and quoted whole below.
+const title = computed(() => diagnosisParts(diagnosisName.value, storedCode.value));
+const fullDiagnosis = computed(() => diagnosisText(diagnosisName.value, storedCode.value));
 const isSplit = computed(() => !!(title.value.english || title.value.icdo));
 const caseText = computed(() =>
-  [diagnosisName.value, caseDetail.value?.microscopic_description, caseDetail.value?.note]
+  [fullDiagnosis.value, caseDetail.value?.microscopic_description, caseDetail.value?.note]
     .map(text => String(text || "").trim()).filter(Boolean).join("\n"),
 );
 const statusShown = computed(() => caseDetail.value?.status !== "published");
@@ -191,7 +197,7 @@ const loadData = async () => {
   try {
     const { data, error } = await supabase
       .from("case_versions")
-      .select("*, organ:organs(id, name), diagnosis:diagnoses(id, name)")
+      .select("*, organ:organs(id, name), diagnosis:diagnoses(id, name, icdo_code)")
       .eq("id", id)
       .maybeSingle();
     // 22P02: the address does not contain a valid case id.
@@ -246,6 +252,7 @@ const loadData = async () => {
         diagnoses.value.push({
           id: caseDetail.value.diagnosis_id,
           name: diagData.name,
+          icdo_code: diagData.icdo_code,
         });
       }
     }
@@ -461,8 +468,8 @@ const toggleEdit = () => {
           </section>
 
           <section v-if="isSplit">
-            <header><h2>{{ tr('Kết luận') }}</h2><CopyButton :text="diagnosisName" variant="text" /></header>
-            <div class="content">{{ diagnosisName }}</div>
+            <header><h2>{{ tr('Kết luận') }}</h2><CopyButton :text="fullDiagnosis" variant="text" /></header>
+            <div class="content">{{ fullDiagnosis }}</div>
           </section>
 
           <section v-if="caseDetail.note">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, computed, nextTick } from "vue";
-import { diagnosisParts } from "~/utils/diagnosisTitle";
+import { diagnosisParts, diagnosisText } from "~/utils/diagnosisTitle";
 import { useCases } from "~/composables/useCases";
 import { useCatalogs } from "~/composables/useCatalogs";
 import { LIBRARY_GROUPS as featuredCategories, libraryGroupOf, type LibraryGroup } from "~/utils/libraryGroups";
@@ -110,6 +110,7 @@ onMounted(async () => {
         version_id: row.id,
         organ_name: row.organ?.name || tr("Chưa rõ cơ quan"),
         diagnosis_name: row.diagnosis?.name || tr("Chưa có chẩn đoán"),
+        icdo_code: row.diagnosis?.icdo_code,
         updated_at: row.updated_at,
       }));
     }).catch(() => { catalogError.value = true; }),
@@ -147,7 +148,7 @@ const loadMissingNames = async (results: any[]) => {
 
   const [organResult, diagnosisResult] = await Promise.all([
     missingOrganIds.length ? supabase.from("organs").select("id, name").in("id", missingOrganIds) : null,
-    missingDiagnosisIds.length ? supabase.from("diagnoses").select("id, name").in("id", missingDiagnosisIds) : null,
+    missingDiagnosisIds.length ? supabase.from("diagnoses").select("id, name, icdo_code").in("id", missingDiagnosisIds) : null,
   ]);
   if (organResult?.data) organs.value.push(...organResult.data.filter((item: any) => !organs.value.some(existing => existing.id === item.id)));
   if (diagnosisResult?.data) diagnoses.value.push(...diagnosisResult.data.filter((item: any) => !diagnoses.value.some(existing => existing.id === item.id)));
@@ -325,7 +326,10 @@ const getDiagnosisName = (rowOrId: any) => {
   return diagnoses.value?.find((d: any) => d.id === id)?.name || id || "N/A";
 };
 
-const parts = (row: any) => diagnosisParts(getDiagnosisName(row));
+const diagnosisCodes = computed(() => new Map<number, string | null>(diagnoses.value.map((d: any) => [d.id, d.icdo_code])));
+const storedCode = (row: any) => row?.icdo_code !== undefined ? row.icdo_code : diagnosisCodes.value.get(row?.diagnosis_id);
+const parts = (row: any) => diagnosisParts(getDiagnosisName(row), storedCode(row));
+const fullDiagnosis = (row: any) => diagnosisText(getDiagnosisName(row), storedCode(row));
 const caseName = (row: any) => (english.value && parts(row).english) || parts(row).name;
 
 // Preview dialog
@@ -369,7 +373,7 @@ const openRow = (event: MouseEvent, row: any) => {
 const previewText = computed(() => {
   const item = previewCase.value;
   if (!item) return "";
-  return [getDiagnosisName(item), item.microscopic_description, item.note]
+  return [fullDiagnosis(item), item.microscopic_description, item.note]
     .map(text => String(text || "").trim()).filter(Boolean).join("\n");
 });
 
@@ -751,8 +755,8 @@ const highlights = [
 
       <v-card-text class="preview-body">
         <section class="preview-section">
-          <header><h3>{{ tr('Chẩn đoán') }}</h3><CopyButton :text="getDiagnosisName(previewCase)" /></header>
-          <p>{{ getDiagnosisName(previewCase) }}</p>
+          <header><h3>{{ tr('Chẩn đoán') }}</h3><CopyButton :text="fullDiagnosis(previewCase)" /></header>
+          <p>{{ fullDiagnosis(previewCase) }}</p>
         </section>
         <section class="preview-section">
           <header><h3>{{ tr('Mô tả vi thể') }}</h3><CopyButton :text="previewCase.microscopic_description || ''" /></header>

@@ -40,13 +40,15 @@ const rank = (items: Candidate[], query: string): Result[] => {
 const caseResults = async (query: string): Promise<Result[]> => {
   const rows = await search({ keyword: query, status: ['published'], limit: 6 })
   if (!rows?.length) return []
-  if (rows.some((row: any) => !row.diagnosis_name && !row.diagnosis?.name && !row.diagnoses?.name) && !diagnoses.value.length) {
+  // The rows only carry ids; the names and codes come from the catalog.
+  if (rows.some((row: any) => !diagnoses.value.some(diagnosis => diagnosis.id === row.diagnosis_id))) {
     await loadAll().catch(() => undefined)
   }
   return rows.filter((row: any) => row.version_id).map((row: any) => {
+    const known = diagnoses.value.find(diagnosis => diagnosis.id === row.diagnosis_id)
     const { name, english: englishName, icdo } = diagnosisParts(row.diagnosis_name || row.diagnosis?.name || row.diagnoses?.name
-      || diagnoses.value.find(diagnosis => diagnosis.id === row.diagnosis_id)?.name
-      || label('Ca bệnh đã công bố', 'Published case'))
+      || known?.name
+      || label('Ca bệnh đã công bố', 'Published case'), known?.icdo_code)
     return {
       id: row.version_id,
       title: name,
