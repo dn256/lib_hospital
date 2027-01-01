@@ -16,7 +16,7 @@ type Group = { status: 'loading' | 'ready' | 'error'; results: Result[] }
 type CodeEntry = { code: string; preferred: string; legacyCode?: string; terms: { term: string }[] }
 type CodeCatalog = { morphology: CodeEntry[]; topography: CodeEntry[]; optionalTopography: CodeEntry[] }
 
-const sources: Source[] = ['library', 'atlas', 'hmmd', 'who', 'icdo']
+const sources: Source[] = ['library', 'atlas', 'hmmd', 'who', 'icdo', 'documents']
 const term = ref('')
 const submitted = ref(false)
 const groups = ref<Partial<Record<Source, Group>>>({})
@@ -130,12 +130,24 @@ const codeResults = async (query: string) => {
   ], query)
 }
 
+const documentResults = async (query: string) => {
+  const { LIBRARY_DOCUMENTS } = await import('~/utils/documentLibrary')
+  return rank(LIBRARY_DOCUMENTS.map(item => ({
+    id: item.id,
+    title: item.title,
+    subtitle: [item.source, item.year].filter(Boolean).join(', '),
+    fields: [item.title, item.source, item.vi, item.en, item.year],
+    to: { path: '/documents', query: { q: item.title } },
+  })), query)
+}
+
 const find: Record<Source, (query: string) => Promise<Result[]>> = {
   library: caseResults,
   atlas: atlasResults,
   who: whoResults,
   hmmd: markerResults,
   icdo: codeResults,
+  documents: documentResults,
 }
 
 const validTerm = computed(() => normalizePathologySearch(term.value).length >= 2)
@@ -180,7 +192,7 @@ watch(() => route.query.q, (q) => {
 // Where "see all" leads: the same term, already filled in at the source.
 const sourceLink = (source: Source): RouteLocationRaw => {
   const q = String(route.query.q ?? '').trim()
-  if (source === 'hmmd' || source === 'icdo') return { path: libraryModule(source).path, query: { q } }
+  if (source === 'hmmd' || source === 'icdo' || source === 'documents') return { path: libraryModule(source).path, query: { q } }
   return { path: source === 'library' ? '/library' : '/atlas', query: source === 'who' ? { view: 'who', q } : { q } }
 }
 </script>

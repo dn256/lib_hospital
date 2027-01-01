@@ -62,6 +62,8 @@ export const UI_ENGLISH: Record<string, string> = {
 
   // Case page
   'Ca bệnh': 'Cases',
+  'Tài liệu': 'Documents',
+  'Kho tài liệu': 'Document library',
   'Đang tải...': 'Loading...',
   'Không tải được ca bệnh. Vui lòng kiểm tra kết nối mạng.': 'The case could not be loaded. Please check your connection.',
   'Không tìm thấy ca bệnh': 'Case not found',
@@ -236,7 +238,7 @@ export const UI_ENGLISH: Record<string, string> = {
   'Mất biểu hiện': 'Loss of expression',
   'Mở ảnh lớn': 'Open larger image',
   'Ảnh cắt từ ảnh gốc để thấy rõ tế bào. Dùng để học vị trí và kiểu bắt màu, không dùng để chấm điểm hoặc thay mô chứng của phòng xét nghiệm.': 'Cropped from the original image so that cells are visible. For learning where and how a marker stains, not for scoring or replacing your laboratory controls.',
-  'Hồ sơ đã được so với các nguồn này. Nhiều bài báo chỉ đọc phần tóm tắt và có thể chỉ nêu một phần đặc điểm.': 'This entry was compared with these sources. Many articles were read as abstracts only and may cover just some of its features.',
+  'Hồ sơ đã được so với các nguồn này. Một số bài báo chỉ đọc phần tóm tắt. Có bài là ca lâm sàng và chỉ nêu một phần đặc điểm.': 'This entry was compared with these sources. Some articles were read as abstracts only. Some are case reports and cover just part of its features.',
   'Đọc thêm (chưa dùng để đối chiếu)': 'Further reading (not used for checking)',
   'Chưa tìm được nguồn mở đủ chi tiết để đối chiếu hồ sơ này.': 'No open source detailed enough to check this entry was found.',
   'Dương tính gợi ý': 'Positive suggests',
@@ -335,13 +337,14 @@ export const UI_ENGLISH: Record<string, string> = {
   'Tiếng Việt hoặc tiếng Anh': 'Vietnamese or English',
   // Home
   'Bạn cần tra gì?': 'What do you want to look up?',
-  'Gõ tên bệnh, dấu ấn hoặc mã. Kết quả lấy từ ca bệnh, Atlas, hóa mô miễn dịch, WHO và ICD-O cùng lúc.': 'Type a diagnosis, marker or code. Results come from the cases, Atlas, IHC, WHO and ICD-O at once.',
+  'Gõ tên bệnh, dấu ấn hoặc mã. Kết quả lấy từ ca bệnh, Atlas, hóa mô miễn dịch, WHO, ICD-O và tài liệu cùng lúc.': 'Type a diagnosis, marker or code. Results come from the cases, Atlas, IHC, WHO, ICD-O and documents at once.',
   'Thử với': 'Try',
   'Mở từng kho': 'Open a source',
   'Ca đã công bố, kèm mô tả vi thể và kết luận. Lọc theo cơ quan và chẩn đoán.': 'Published cases with microscopic description and conclusion. Filter by organ and diagnosis.',
   'Học theo cơ quan: ảnh vi thể, điểm ghi nhớ, bẫy chẩn đoán và dấu ấn.': 'Learn by organ: micrographs, key points, pitfalls and markers.',
   'Kiểu bắt màu và ý nghĩa của từng dấu ấn. Tra ca theo tổ hợp dương tính, âm tính.': 'Staining pattern and meaning of each marker. Find cases by positive and negative markers.',
   'Tra mã vị trí, mã hình thái và ghép thành mã hoàn chỉnh.': 'Look up topography and morphology codes and combine them.',
+  'Phân loại WHO, hướng dẫn báo cáo, hệ tế bào học, slide số và các bài báo Atlas đã trích.': 'WHO classifications, reporting guidelines, cytology systems, digital slides and the articles cited in the Atlas.',
   'Cần đối chiếu ca bệnh với Atlas?': 'Comparing a case with the Atlas?',
   'Mở hai kho cạnh nhau': 'Open two sources side by side',
   'Xem tất cả ca': 'See all cases',

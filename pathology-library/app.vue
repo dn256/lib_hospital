@@ -16,6 +16,7 @@ const pageTitles: Record<string, string> = {
   '/atlas': 'Atlas giải phẫu bệnh',
   '/hmmd': 'Hóa mô miễn dịch',
   '/icdo': 'Tra mã ICD-O-4',
+  '/documents': 'Kho tài liệu',
   '/search': 'Tìm trong mọi kho',
   '/workspace': 'Đa nhiệm',
   '/cases/new': 'Tạo ca bệnh mới',

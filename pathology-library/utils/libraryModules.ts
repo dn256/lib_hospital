@@ -6,6 +6,7 @@ export const libraryModules = [
   { id: 'icdo', vi: 'Tra mã ICD-O-4', en: 'ICD-O-4 codes', icon: 'mdi-code-tags', path: '/icdo' },
   { id: 'who', vi: 'Phân loại WHO', en: 'WHO classification', icon: 'mdi-book-open-page-variant', path: '/atlas?view=who' },
   { id: 'images', vi: 'Kho ảnh', en: 'Image galleries', icon: 'mdi-image-multiple-outline', path: '/atlas?view=images' },
+  { id: 'documents', vi: 'Kho tài liệu', en: 'Document library', icon: 'mdi-file-document-multiple-outline', path: '/documents' },
 ] as const
 
 export type LibraryModuleId = typeof libraryModules[number]['id']

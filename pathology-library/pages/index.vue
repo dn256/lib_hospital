@@ -20,6 +20,7 @@ const sources: { id: LibraryModuleId; description: string; color: string }[] = [
   { id: 'atlas', color: '#9b59b6', description: 'Học theo cơ quan: ảnh vi thể, điểm ghi nhớ, bẫy chẩn đoán và dấu ấn.' },
   { id: 'hmmd', color: '#d6457f', description: 'Kiểu bắt màu và ý nghĩa của từng dấu ấn. Tra ca theo tổ hợp dương tính, âm tính.' },
   { id: 'icdo', color: '#3498db', description: 'Tra mã vị trí, mã hình thái và ghép thành mã hoàn chỉnh.' },
+  { id: 'documents', color: '#0f766e', description: 'Phân loại WHO, hướng dẫn báo cáo, hệ tế bào học, slide số và các bài báo Atlas đã trích.' },
 ]
 const atlasViews = [
   { title: 'Tìm theo hình thái', to: '/atlas?view=morphology' },
@@ -49,7 +50,7 @@ onMounted(async () => {
     <section class="home-search">
       <div class="home-search-inner">
         <h1>{{ tr('Bạn cần tra gì?') }}</h1>
-        <p>{{ tr('Gõ tên bệnh, dấu ấn hoặc mã. Kết quả lấy từ ca bệnh, Atlas, hóa mô miễn dịch, WHO và ICD-O cùng lúc.') }}</p>
+        <p>{{ tr('Gõ tên bệnh, dấu ấn hoặc mã. Kết quả lấy từ ca bệnh, Atlas, hóa mô miễn dịch, WHO, ICD-O và tài liệu cùng lúc.') }}</p>
         <form role="search" @submit.prevent="search()">
           <v-icon size="22">mdi-magnify</v-icon>
           <input v-model="term" type="search" maxlength="160" :placeholder="tr('Tên bệnh, dấu ấn hoặc mã ICD-O')" :aria-label="tr('Tên bệnh, dấu ấn hoặc mã ICD-O')">
@@ -120,6 +121,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 a { color: #fff; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .source-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.source-list > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .source-list li, .latest-list li { position: relative; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .13); border-radius: 16px; transition: background .25s ease, border-color .25s ease; }
 .source-list li:hover, .latest-list li:hover { background: rgba(255, 255, 255, .12); border-color: rgba(201, 162, 39, .6); }
 .source-list li { padding: 22px; }
